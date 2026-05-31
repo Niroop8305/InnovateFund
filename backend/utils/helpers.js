@@ -1,27 +1,111 @@
 import { bucket } from '../config/firebase.js';
 import path from 'path';
-import axios from 'axios'; // Add axios import
-
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import axios from 'axios';
+import crypto from 'crypto';
 export const uploadFileToFirebase = async (file, folderPath) => {
-  if (!bucket) {
-    throw new Error("Firebase storage not configured");
-  }
-
   try {
+    if (!bucket) {
+      throw new Error("Firebase storage not configured");
+    }
+
     const fileName = `${folderPath}/${Date.now()}_${file.originalname}`;
     const fileUpload = bucket.file(fileName);
+    const downloadToken = crypto.randomUUID();
 
     await fileUpload.save(file.buffer, {
       metadata: {
         contentType: file.mimetype,
-      },
-      public: true,
+        metadata: {
+          firebaseStorageDownloadTokens: downloadToken
+        }
+      }
     });
 
-    return `https://storage.googleapis.com/${bucket.name}/${fileName}`;
+    // Return the standard Firebase Storage download URL with token
+    return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(fileName)}?alt=media&token=${downloadToken}`;
   } catch (error) {
-    console.error("File upload error:", error);
-    throw new Error("File upload failed");
+    console.error("Firebase upload error, falling back to local storage:", error.message);
+    
+    try {
+      // Fallback to local storage if Firebase fails
+      const ext = file.originalname ? file.originalname.split('.').pop() : 'jpg';
+      const localFileName = `${Date.now()}_fallback.${ext}`;
+      
+      const currentDir = path.dirname(fileURLToPath(import.meta.url));
+      const uploadDir = path.join(currentDir, '..', 'uploads', folderPath);
+      
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      
+      fs.writeFileSync(path.join(uploadDir, localFileName), file.buffer);
+      
+      // Return relative URL for static serving
+      return `${process.env.BACKEND_URL || 'http://localhost:5000'}/uploads/${folderPath}/${localFileName}`;
+    } catch (fallbackError) {
+      console.error("Critical fallback failure:", fallbackError);
+      throw new Error("Both Firebase and local fallback failed.");
+    }
+  }
+};
+
+export const deleteFileFromFirebase = async (fileUrl) => {
+  if (!fileUrl) return false;
+
+  if (fileUrl.includes('/uploads/')) {
+    // Handle local fallback deletion
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    
+    try {
+      const urlPath = fileUrl.startsWith('http') ? new URL(fileUrl).pathname : fileUrl; // e.g. /uploads/profiles/123.jpg
+      const filePath = path.join(currentDir, '..', urlPath);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+      return true;
+    } catch (err) {
+      console.warn("Could not delete local file:", err.message);
+      return false;
+    }
+  }
+
+  try {
+    if (!bucket) {
+      throw new Error("Firebase storage not configured");
+    }
+
+    const bucketName = bucket.name;
+    
+    // Check for both old and new URL formats
+    const oldUrlPrefix = `https://storage.googleapis.com/${bucketName}/`;
+    const newUrlPrefix = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/`;
+    
+    let fileName = null;
+    
+    if (fileUrl.startsWith(oldUrlPrefix)) {
+      fileName = fileUrl.replace(oldUrlPrefix, "");
+    } else if (fileUrl.startsWith(newUrlPrefix)) {
+      // The filename is URL encoded in the new format, before '?alt=media'
+      const pathPart = fileUrl.replace(newUrlPrefix, "").split("?")[0];
+      fileName = decodeURIComponent(pathPart);
+    }
+    
+    if (fileName) {
+      const file = bucket.file(fileName);
+      
+      const [exists] = await file.exists();
+      if (exists) {
+        await file.delete();
+        return true;
+      }
+    }
+    return false;
+  } catch (error) {
+    console.error("File deletion error:", error);
+    // Don't throw to avoid crashing the server on deletion failure
+    return false;
   }
 };
 

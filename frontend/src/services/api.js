@@ -22,6 +22,13 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    
+    // Auto-remove Content-Type for FormData so browser can set boundary
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+      delete config.headers['content-type'];
+    }
+    
     // Log for debugging in production
     if (import.meta.env.MODE === "production") {
       console.log("API Request:", {
@@ -99,10 +106,9 @@ export const api = {
     uploadProfilePicture: (file) => {
       const formData = new FormData();
       formData.append("profilePicture", file);
-      return axiosInstance.post("/users/profile-picture", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      return axiosInstance.post("/users/profile-picture", formData);
     },
+    deleteProfilePicture: () => axiosInstance.delete("/users/profile-picture"),
     changePassword: (data) =>
       axiosInstance.post("/users/change-password", data),
     updateNotifications: (enabled) =>
@@ -117,12 +123,10 @@ export const api = {
     getIdeas: (params) => axiosInstance.get("/ideas", { params }),
     getIdea: (id) => axiosInstance.get(`/ideas/${id}`),
     createIdea: (data) => axiosInstance.post("/ideas", data),
-    uploadFiles: (ideaId, files) => {
+    uploadFiles: (id, files) => {
       const formData = new FormData();
       files.forEach((file) => formData.append("files", file));
-      return axiosInstance.post(`/ideas/${ideaId}/upload`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      return axiosInstance.post(`/ideas/${id}/upload`, formData);
     },
     editIdea: (id, data) => axiosInstance.put(`/ideas/${id}`, data),
     likeIdea: (id) => axiosInstance.post(`/ideas/${id}/like`),

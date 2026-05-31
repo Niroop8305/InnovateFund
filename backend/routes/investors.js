@@ -78,7 +78,7 @@ router.get('/rooms/:sector', requireRole(['investor']), async (req, res) => {
 // Make investment
 router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schemas.makeInvestment), async (req, res) => {
   try {
-    const { amount, message } = req.body;
+    const { amount, terms } = req.body;
     const { ideaId } = req.params;
 
     if (!amount || amount <= 0) {

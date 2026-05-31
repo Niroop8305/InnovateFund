@@ -25,16 +25,16 @@ export const sendNotification = async (notificationData) => {
     io.to(`user_${recipient._id}`).emit('new_notification', notification);
 
     // Send push notification via Firebase Cloud Messaging
-    if (recipient.fcmToken && firebaseAdmin.messaging) {
+    if (recipient.fcmToken && firebaseAdmin.apps.length > 0) {
       try {
         const message = {
           notification: {
-            title: notificationData.title,
-            body: notificationData.message
+            title: notificationData.title || '',
+            body: notificationData.message || ''
           },
           data: {
-            type: notificationData.type,
-            actionUrl: notificationData.actionUrl || '',
+            type: String(notificationData.type || 'system'),
+            actionUrl: String(notificationData.actionUrl || ''),
             notificationId: notification._id.toString()
           },
           token: recipient.fcmToken

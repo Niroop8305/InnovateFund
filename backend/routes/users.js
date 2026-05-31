@@ -2,7 +2,7 @@ import express from "express";
 import multer from "multer";
 import User from "../models/User.js";
 import Idea from "../models/Idea.js";
-import { uploadFileToFirebase } from "../utils/helpers.js";
+import { uploadFileToFirebase, deleteFileFromFirebase } from "../utils/helpers.js";
 import { validateRequest, schemas } from "../middleware/validation.js";
 
 const router = express.Router();
@@ -177,6 +177,15 @@ router.post(
         return res.status(400).json({ message: "Profile picture is required" });
       }
 
+      // Delete the old profile picture if it exists
+      if (req.user.profilePicture) {
+        try {
+          await deleteFileFromFirebase(req.user.profilePicture);
+        } catch (delError) {
+          console.warn("Could not delete old profile picture:", delError);
+        }
+      }
+
       const imageUrl = await uploadFileToFirebase(
         req.file,
         `profiles/${req.user._id}`
@@ -191,10 +200,29 @@ router.post(
       });
     } catch (error) {
       console.error("Upload profile picture error:", error);
-      res.status(500).json({ message: "Server error" });
+      res.status(500).json({ message: error.message || "Server error" });
     }
   }
 );
+
+// Delete profile picture
+router.delete("/profile-picture", async (req, res) => {
+  try {
+    if (!req.user.profilePicture) {
+      return res.status(400).json({ message: "No profile picture to delete" });
+    }
+
+    await deleteFileFromFirebase(req.user.profilePicture);
+
+    req.user.profilePicture = undefined;
+    await req.user.save();
+
+    res.json({ message: "Profile picture deleted successfully" });
+  } catch (error) {
+    console.error("Delete profile picture error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
 
 // Search users
 router.get("/search", async (req, res) => {

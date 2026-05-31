@@ -12,9 +12,6 @@ const AI_MODELS = [
   "microsoft/phi-3-medium-128k-instruct:free",
   "microsoft/phi-3-mini-128k-instruct:free",
   "nousresearch/hermes-3-llama-3.1-405b:free",
-  // Fallback to paid models if free ones fail (cost-effective)
-  "meta-llama/llama-3.1-8b-instruct",
-  "mistralai/mistral-7b-instruct",
 ];
 
 // Helper function to try multiple models with fallback

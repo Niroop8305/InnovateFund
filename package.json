@@ -26,5 +26,9 @@
     "funding"
   ],
   "author": "InnovateFund Team",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "baseline-browser-mapping": "^2.10.33",
+    "caniuse-lite": "^1.0.30001793"
+  }
 }

@@ -2,12 +2,13 @@ import { firebaseAdmin } from '../config/firebase.js';
 
 // Firestore reference (guard if admin not initialized)
 let db = null;
-try {
-  if (firebaseAdmin?.apps?.length) {
-    db = firebaseAdmin.firestore();
+function getDb() {
+  if (!db) {
+    if (firebaseAdmin?.apps?.length) {
+      db = firebaseAdmin.firestore();
+    }
   }
-} catch (e) {
-  console.warn('[firebaseChat] Firestore not initialized:', e.message);
+  return db;
 }
 
 const CHATS_COLLECTION = 'chats'; // parent collection for chat metadata (messages are subcollections)
@@ -19,14 +20,15 @@ const CHATS_COLLECTION = 'chats'; // parent collection for chat metadata (messag
  * @returns {Promise<object>} normalized message object (matching existing API shape)
  */
 export async function addMessageToFirestore(chatId, data) {
-  if (!db) {
+  const currentDb = getDb();
+  if (!currentDb) {
     throw new Error('FIREBASE_NOT_INITIALIZED');
   }
   const { senderId, content, messageType = 'text' } = data;
   const FieldValue = firebaseAdmin.firestore.FieldValue;
   // Use immediate server-side timestamp (ms) to avoid latency of serverTimestamp resolution for ordering
   const createdAt = Date.now();
-  const messageRef = db
+  const messageRef = currentDb
     .collection(CHATS_COLLECTION)
     .doc(chatId)
     .collection('messages')
@@ -68,11 +70,12 @@ export async function addMessageToFirestore(chatId, data) {
  * @returns {Promise<Array<object>>}
  */
 export async function getMessagesFromFirestore(chatId, limit = 50) {
-  if (!db) {
+  const currentDb = getDb();
+  if (!currentDb) {
     // Return empty result if Firestore not ready (prevents 500 for chat UI)
     return [];
   }
-  const snapshot = await db
+  const snapshot = await currentDb
     .collection(CHATS_COLLECTION)
     .doc(chatId)
     .collection('messages')

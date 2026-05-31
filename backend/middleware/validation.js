@@ -68,7 +68,7 @@ export const schemas = {
 
   makeInvestment: Joi.object({
     amount: Joi.number().min(100).max(10000000).required(),
-    message: Joi.string().max(500).trim().optional().allow(""),
+    terms: Joi.string().max(500).trim().optional().allow(""),
   }),
 
   updateProfile: Joi.object({
@@ -80,6 +80,10 @@ export const schemas = {
     linkedinProfile: Joi.string().uri().optional().allow(""),
     expertise: Joi.array().items(Joi.string().max(50)).max(20).optional(),
     sectorsOfInterest: Joi.array().items(Joi.string()).max(10).optional(),
+    investmentRange: Joi.object({
+      min: Joi.number().min(0).optional(),
+      max: Joi.number().min(0).optional()
+    }).optional(),
     notificationsEnabled: Joi.boolean().optional(),
   }),
 };

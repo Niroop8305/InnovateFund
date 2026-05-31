@@ -16,6 +16,7 @@ import {
   Heart,
   MessageSquare,
   X,
+  Trash2,
   Plus,
   DollarSign,
 } from "lucide-react";
@@ -105,9 +106,10 @@ const ProfilePage = () => {
         toast.success("Profile updated successfully!");
       },
       onError: (error) => {
-        toast.error(
-          error.response?.data?.message || "Failed to update profile"
-        );
+        const errorMsg = error.response?.data?.errors 
+          ? error.response.data.errors.map(e => e.message).join(', ')
+          : error.response?.data?.message || "Failed to update profile";
+        toast.error(errorMsg);
       },
     }
   );
@@ -124,6 +126,23 @@ const ProfilePage = () => {
       onError: (error) => {
         toast.error(
           error.response?.data?.message || "Failed to upload picture"
+        );
+      },
+    }
+  );
+
+  // Delete profile picture mutation
+  const deletePictureMutation = useMutation(
+    () => api.users.deleteProfilePicture(),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["profile", profileId]);
+        updateUser({ profilePicture: null });
+        toast.success("Profile picture deleted!");
+      },
+      onError: (error) => {
+        toast.error(
+          error.response?.data?.message || "Failed to delete picture"
         );
       },
     }
@@ -151,7 +170,18 @@ const ProfilePage = () => {
   const handleProfilePictureChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error("Image size too large. Please upload an image under 5MB.");
+        e.target.value = ""; // clear input
+        return;
+      }
       uploadPictureMutation.mutate(file);
+    }
+  };
+
+  const handleDeleteProfilePicture = () => {
+    if (window.confirm("Are you sure you want to delete your profile picture?")) {
+      deletePictureMutation.mutate();
     }
   };
 
@@ -215,25 +245,41 @@ const ProfilePage = () => {
         >
           <div className="flex flex-col md:flex-row items-start md:items-center space-y-4 md:space-y-0 md:space-x-6">
             {/* Profile Picture */}
-            <div className="relative">
+            <div className="relative group">
               <img
                 src={
                   profile.profilePicture ||
                   `https://ui-avatars.com/api/?name=${profile.name}&background=667eea&color=fff&size=120`
                 }
                 alt={profile.name}
-                className="w-24 h-24 rounded-full object-cover"
+                className={`w-24 h-24 rounded-full object-cover transition-opacity ${uploadPictureMutation.isLoading ? 'opacity-50' : ''}`}
               />
-              {isOwnProfile && (
-                <label className="absolute bottom-0 right-0 w-8 h-8 bg-primary-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-primary-700 transition-colors">
-                  <Camera className="w-4 h-4 text-white" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleProfilePictureChange}
-                    className="hidden"
-                  />
-                </label>
+              {uploadPictureMutation.isLoading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-white/30 dark:bg-black/30 rounded-full z-10 backdrop-blur-[1px]">
+                  <LoadingSpinner size="md" />
+                </div>
+              )}
+              {isOwnProfile && !uploadPictureMutation.isLoading && (
+                <div className="absolute inset-0 bg-black/60 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-3 backdrop-blur-sm z-20">
+                  <label className="p-2 bg-white/20 hover:bg-white/40 rounded-full cursor-pointer transition-colors" title="Update profile picture">
+                    <Camera className="w-4 h-4 text-white" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProfilePictureChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {profile.profilePicture && (
+                    <button
+                      onClick={handleDeleteProfilePicture}
+                      className="p-2 bg-red-500/80 hover:bg-red-600 rounded-full flex items-center justify-center cursor-pointer transition-colors"
+                      title="Delete profile picture"
+                    >
+                      <Trash2 className="w-4 h-4 text-white" />
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -388,9 +434,61 @@ const ProfilePage = () => {
           </div>
         </motion.div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="space-y-8">
+          {/* Skills & Sectors Grid */}
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Expertise */}
+            {profile.expertise && profile.expertise.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-6 h-full"
+              >
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">
+                  Expertise
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {profile.expertise.map((skill, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-primary-100/80 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+            {/* Sectors of Interest */}
+            {profile.sectorsOfInterest && profile.sectorsOfInterest.length > 0 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 }}
+                className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-6 h-full"
+              >
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">
+                  {profile.userType === "investor"
+                    ? "Investment Sectors"
+                    : "Sectors of Interest"}
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {profile.sectorsOfInterest.map((sector, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-secondary-100/80 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-300"
+                    >
+                      {sector}
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </div>
+
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-8">
+          <div className="space-y-8">
             {/* Ideas (for innovators) */}
             {profile.userType === "innovator" && (
               <motion.div
@@ -793,58 +891,6 @@ const ProfilePage = () => {
                 )}
               </motion.div>
             )}
-          </div>
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Expertise */}
-            {profile.expertise && profile.expertise.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-6"
-              >
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">
-                  Expertise
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {profile.expertise.map((skill, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-primary-100/80 dark:bg-primary-900/40 text-primary-800 dark:text-primary-300"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </motion.div>
-            )}
-            {/* Sectors of Interest */}
-            {profile.sectorsOfInterest &&
-              profile.sectorsOfInterest.length > 0 && (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3 }}
-                  className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800 p-6"
-                >
-                  <h3 className="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-4">
-                    {profile.userType === "investor"
-                      ? "Investment Sectors"
-                      : "Sectors of Interest"}
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {profile.sectorsOfInterest.map((sector, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-secondary-100/80 dark:bg-secondary-900/30 text-secondary-800 dark:text-secondary-300"
-                      >
-                        {sector}
-                      </span>
-                    ))}
-                  </div>
-                </motion.div>
-              )}
           </div>
         </div>
 
