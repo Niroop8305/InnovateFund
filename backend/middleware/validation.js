@@ -35,6 +35,11 @@ export const schemas = {
     password: Joi.string().required(),
   }),
 
+  googleAuth: Joi.object({
+    idToken: Joi.string().required(),
+    userType: Joi.string().valid("innovator", "investor").optional(),
+  }),
+
   createIdea: Joi.object({
     title: Joi.string().min(5).max(200).required(),
     description: Joi.string().min(20).max(2000).required(),
@@ -62,8 +67,8 @@ export const schemas = {
   }),
 
   sendMessage: Joi.object({
-    content: Joi.string().min(1).max(2000).required(),
-    messageType: Joi.string().valid("text", "file", "image").default("text"),
+    content: Joi.string().max(2000).allow("").optional(),
+    messageType: Joi.string().valid("text", "file", "image", "mixed").default("text"),
   }),
 
   makeInvestment: Joi.object({

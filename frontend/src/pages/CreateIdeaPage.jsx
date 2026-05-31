@@ -188,7 +188,7 @@ const CreateIdeaPage = () => {
   };
 
   // AI chat mutation
-  const aiChatMutation = useAIMutation((data) => apiAI.ai.chat(data), {
+  const aiChatMutation = useAIMutation((data) => apiAI.ai.chatSync(data), {
     onSuccess: (response) => {
       const parsed = parseIdeaFromAIText(response.data.response);
       setAIMessages((prev) => [
@@ -315,8 +315,35 @@ const CreateIdeaPage = () => {
   };
 
   const handleFiles = (fileList) => {
-    const newFiles = Array.from(fileList).slice(0, 5 - files.length);
-    setFiles((prev) => [...prev, ...newFiles]);
+    const MAX_FILES = 5;
+    const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+
+    const validFiles = [];
+    let hasSizeError = false;
+    let hasCountError = false;
+
+    Array.from(fileList).forEach((file) => {
+      if (files.length + validFiles.length >= MAX_FILES) {
+        hasCountError = true;
+        return;
+      }
+      if (file.size > MAX_SIZE) {
+        hasSizeError = true;
+        return;
+      }
+      validFiles.push(file);
+    });
+
+    if (hasCountError) {
+      toast.error("You can only upload a maximum of 5 files.");
+    }
+    if (hasSizeError) {
+      toast.error("Some files exceed the 10MB size limit and were not added.");
+    }
+
+    if (validFiles.length > 0) {
+      setFiles((prev) => [...prev, ...validFiles]);
+    }
   };
 
   const removeFile = (index) => {

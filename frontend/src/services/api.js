@@ -96,6 +96,7 @@ export const api = {
   auth: {
     login: (data) => axiosInstance.post("/auth/login", data),
     register: (data) => axiosInstance.post("/auth/register", data),
+    googleLogin: (data) => axiosInstance.post("/auth/google", data),
     getCurrentUser: () => axiosInstance.get("/auth/me"),
   },
 
@@ -129,6 +130,8 @@ export const api = {
       return axiosInstance.post(`/ideas/${id}/upload`, formData);
     },
     editIdea: (id, data) => axiosInstance.put(`/ideas/${id}`, data),
+    deleteIdea: (id) => axiosInstance.delete(`/ideas/${id}`),
+    deleteAttachment: (id, attachmentId) => axiosInstance.delete(`/ideas/${id}/attachments/${attachmentId}`),
     likeIdea: (id) => axiosInstance.post(`/ideas/${id}/like`),
     addComment: (id, data) => axiosInstance.post(`/ideas/${id}/comments`, data),
     requestCollaboration: (id) =>
@@ -152,8 +155,16 @@ export const api = {
     createChat: (data) => axiosInstance.post("/chat/create", data),
     getMessages: (chatId, params) =>
       axiosInstance.get(`/chat/${chatId}/messages`, { params }),
-    sendMessage: (chatId, data) =>
-      axiosInstance.post(`/chat/${chatId}/messages`, data),
+    sendMessage: (chatId, data) => {
+      if (data.files && data.files.length > 0) {
+        const formData = new FormData();
+        formData.append("content", data.content || "");
+        formData.append("messageType", data.messageType || "text");
+        data.files.forEach((file) => formData.append("files", file));
+        return axiosInstance.post(`/chat/${chatId}/messages`, formData);
+      }
+      return axiosInstance.post(`/chat/${chatId}/messages`, data);
+    },
     markAsRead: (chatId) => axiosInstance.post(`/chat/${chatId}/read`),
   },
 
@@ -168,11 +179,12 @@ export const api = {
       axiosInstance.post("/notifications/fcm-token", { token }),
   },
 
-  // AI endpoints (with extended timeout)
+  // AI endpoints (with extended timeout for local Ollama)
   ai: {
-    chat: (data) => axiosInstance.post("/ai/chat", data, { timeout: 60000 }), // 60 second timeout for AI
+    chat: (data) => axiosInstance.post("/ai/chat", data, { timeout: 300000 }), // 5 minute timeout for local AI (Streaming)
+    chatSync: (data) => axiosInstance.post("/ai/chat-sync", data, { timeout: 300000 }), // Synchronous endpoint
     getImpactScore: (data) =>
-      axiosInstance.post("/ai/impact-score", data, { timeout: 60000 }),
+      axiosInstance.post("/ai/impact-score", data, { timeout: 300000 }),
   },
 };
 

@@ -17,6 +17,7 @@ export async function syncMessageToMongo(message, chatId) {
       sender: message.senderId,
       content: message.content,
       messageType: message.messageType || 'text',
+      attachments: message.attachments || [],
       readBy: [{ user: message.senderId }],
     });
     await mongoMessage.save();

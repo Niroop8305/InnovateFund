@@ -8,8 +8,14 @@ import {
 } from "../utils/firebaseChat.js";
 import { syncMessageToMongo } from "../services/chatSyncWorker.js";
 import User from "../models/User.js";
+import multer from "multer";
+import { uploadFileToFirebase } from "../utils/helpers.js";
 
 const router = express.Router();
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+});
 
 // Get all chats for current user
 router.get("/", async (req, res) => {
@@ -104,6 +110,7 @@ router.get("/:chatId/messages", async (req, res) => {
           : { _id: m.senderId, name: "Unknown User" },
         content: m.content,
         messageType: m.messageType,
+        attachments: m.attachments || [],
         createdAt: m.createdAt,
         readBy: m.readBy || [],
         edited: m.edited,
@@ -140,6 +147,7 @@ router.get("/:chatId/messages", async (req, res) => {
       sender: m.sender || { _id: m.sender, name: "Unknown User" },
       content: m.content,
       messageType: m.messageType,
+      attachments: m.attachments || [],
       createdAt: m.createdAt,
       readBy: m.readBy || [],
       edited: m.edited,
@@ -163,11 +171,16 @@ router.get("/:chatId/messages", async (req, res) => {
 // Send message
 router.post(
   "/:chatId/messages",
-  validateRequest(schemas.sendMessage),
+  upload.array("files", 5),
   async (req, res) => {
     try {
+      // Validate after multer parses the multipart body
       const { content, messageType = "text" } = req.body;
       const { chatId } = req.params;
+
+      if (!content && (!req.files || req.files.length === 0)) {
+        return res.status(400).json({ message: "Message must have content or at least one file" });
+      }
 
       const chat = await Chat.findById(chatId);
       if (!chat) {
@@ -181,21 +194,47 @@ router.post(
         "name profilePicture",
       );
 
+      // Handle file uploads
+      const attachments = [];
+      if (req.files && req.files.length > 0) {
+        for (const file of req.files) {
+          try {
+            console.log(`[ChatRoute] Uploading file: ${file.originalname} (${file.size} bytes)`);
+            const fileUrl = await uploadFileToFirebase(file, `chat/${chatId}`);
+            console.log(`[ChatRoute] Uploaded to: ${fileUrl}`);
+            attachments.push({
+              fileName: file.originalname,
+              fileUrl,
+              fileType: file.mimetype,
+            });
+          } catch (uploadError) {
+            console.error("File upload error:", uploadError.message, uploadError.stack);
+          }
+        }
+      }
+
+      // Auto-determine messageType
+      const resolvedMessageType = attachments.length > 0
+        ? (content ? "mixed" : "file")
+        : messageType || "text";
+
       // Write to Firestore for real-time messaging, fallback to Mongo if unavailable
       let apiMessage;
       try {
         const fbMessage = await addMessageToFirestore(chatId, {
           senderId: req.user._id.toString(),
-          content,
-          messageType,
+          content: content || "",
+          messageType: resolvedMessageType,
+          attachments,
         });
 
         apiMessage = {
           _id: fbMessage._id,
           chat: chatId,
           sender,
-          content,
-          messageType,
+          content: content || "",
+          messageType: resolvedMessageType,
+          attachments,
           createdAt: fbMessage.createdAt,
           readBy: fbMessage.readBy,
           edited: false,
@@ -221,8 +260,9 @@ router.post(
         const mongoMessage = await Message.create({
           chat: chatId,
           sender: req.user._id,
-          content,
-          messageType,
+          content: content || "",
+          messageType: resolvedMessageType,
+          attachments,
           readBy: [{ user: req.user._id, readAt: new Date() }],
         });
 
@@ -235,8 +275,9 @@ router.post(
           _id: mongoMessage._id,
           chat: chatId,
           sender,
-          content,
-          messageType,
+          content: content || "",
+          messageType: resolvedMessageType,
+          attachments,
           createdAt: mongoMessage.createdAt,
           readBy: mongoMessage.readBy,
           edited: mongoMessage.edited,

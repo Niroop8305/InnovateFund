@@ -82,8 +82,9 @@ router.get("/profile/:id?", async (req, res) => {
     if (user.userType === "innovator") {
       ideas = await Idea.find({ creator: userId })
         .select(
-          "title category stage currentFunding fundingGoal status createdAt likes"
+          "title description category stage currentFunding fundingGoal status createdAt likes investments"
         )
+        .populate("investments.investor", "name profilePicture company")
         .sort({ createdAt: -1 })
         .limit(10);
     }

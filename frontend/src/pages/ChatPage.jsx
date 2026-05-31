@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   MessageSquare,
@@ -10,7 +11,11 @@ import {
   Video,
   Paperclip,
   Smile,
+  X,
+  FileText,
+  Download,
 } from "lucide-react";
+import EmojiPicker from "emoji-picker-react";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { useQuery, useMutation, useQueryClient } from "react-query";
@@ -27,13 +32,19 @@ const ChatPage = () => {
     useSocket();
   const queryClient = useQueryClient();
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const location = useLocation();
 
   const [selectedChat, setSelectedChat] = useState(null);
   const [message, setMessage] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [newChatUser, setNewChatUser] = useState("");
   const [typingUsers, setTypingUsers] = useState(new Set());
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounter = useRef(0);
 
   // Fetch chats
   const { data: chatsData, isLoading: chatsLoading } = useQuery(
@@ -57,7 +68,6 @@ const ChatPage = () => {
 
   const chats = chatsData?.data?.chats || [];
   const messages = (messagesData?.data?.messages || []).map((m) => {
-    // Normalize for Firestore messages where sender may be { _id, name } OR only senderId
     if (m.sender && m.sender._id) return m;
     if (m.senderId) {
       return {
@@ -81,6 +91,8 @@ const ChatPage = () => {
         queryClient.invalidateQueries(["messages", selectedChat._id]);
         queryClient.invalidateQueries("chats");
         setMessage("");
+        setSelectedFiles([]);
+        setShowEmojiPicker(false);
       },
       onError: (error) => {
         toast.error(error.response?.data?.message || "Failed to send message");
@@ -110,14 +122,10 @@ const ChatPage = () => {
 
     const handleNewMessage = ({ chatId, message: newMessage }) => {
       if (selectedChat?._id === chatId) {
-        // Optimistically append without full refetch to remove latency
         queryClient.setQueryData(["messages", chatId], (old) => {
-          if (!old || !old.data) return old; // structure: { data: { messages: [...] } }
-          const exists = old.data.messages.some(
-            (m) => m._id === newMessage._id
-          );
+          if (!old || !old.data) return old;
+          const exists = old.data.messages.some((m) => m._id === newMessage._id);
           if (exists) return old;
-          // Clone shallow
           return {
             ...old,
             data: {
@@ -127,7 +135,6 @@ const ChatPage = () => {
           };
         });
       }
-      // Refresh chat list metadata (last message preview)
       queryClient.invalidateQueries("chats");
     };
 
@@ -166,6 +173,22 @@ const ChatPage = () => {
     }
   }, [selectedChat, joinChat, leaveChat]);
 
+  // Handle incoming selectedUser from profile page
+  useEffect(() => {
+    if (location.state?.selectedUser && !chatsLoading) {
+      const targetUser = location.state.selectedUser;
+      window.history.replaceState({}, document.title);
+      const existingChat = chats.find((chat) =>
+        chat.participants.some((p) => p._id === targetUser._id)
+      );
+      if (existingChat) {
+        setSelectedChat(existingChat);
+      } else {
+        createChatMutation.mutate(targetUser._id);
+      }
+    }
+  }, [location.state, chatsLoading, chats]);
+
   // Scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -174,24 +197,108 @@ const ChatPage = () => {
   // Handle typing indicators
   useEffect(() => {
     let typingTimer;
-
     if (message && selectedChat) {
       startTyping(selectedChat._id);
-
       clearTimeout(typingTimer);
       typingTimer = setTimeout(() => {
         stopTyping(selectedChat._id);
       }, 1000);
     }
-
     return () => clearTimeout(typingTimer);
   }, [message, selectedChat, startTyping, stopTyping]);
 
+  // Shared helper: validate and stage files
+  const addFilesToStaging = (incoming) => {
+    if (!selectedChat) {
+      toast.error("Please select a conversation first");
+      return;
+    }
+    const files = Array.from(incoming);
+    if (selectedFiles.length + files.length > 5) {
+      toast.error("You can only attach up to 5 files per message");
+      return;
+    }
+    const valid = files.filter((f) => {
+      if (f.size > 10 * 1024 * 1024) {
+        toast.error(`${f.name} exceeds the 10MB limit`);
+        return false;
+      }
+      return true;
+    });
+    if (valid.length) setSelectedFiles((prev) => [...prev, ...valid]);
+  };
+
+  const handleFileSelect = (e) => {
+    addFilesToStaging(e.target.files);
+    e.target.value = null;
+  };
+
+  // Drag-and-drop handlers
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current += 1;
+    if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+      setIsDragging(true);
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current -= 1;
+    if (dragCounter.current === 0) setIsDragging(false);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    dragCounter.current = 0;
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      addFilesToStaging(e.dataTransfer.files);
+      e.dataTransfer.clearData();
+    }
+  };
+
+  // Paste images from clipboard
+  useEffect(() => {
+    const handlePaste = (e) => {
+      if (!selectedChat) return;
+      const items = Array.from(e.clipboardData?.items || []);
+      const files = items
+        .filter((item) => item.kind === "file")
+        .map((item) => item.getAsFile())
+        .filter(Boolean);
+      if (files.length > 0) addFilesToStaging(files);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [selectedChat, selectedFiles]);
+
+  const removeFile = (index) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const onEmojiClick = (emojiObject) => {
+    setMessage((prev) => prev + emojiObject.emoji);
+  };
+
   const handleSendMessage = (e) => {
     e.preventDefault();
-    if (message.trim() && selectedChat) {
-      sendMessageMutation.mutate({ content: message.trim() });
-    }
+    if (!selectedChat) return;
+    if (!message.trim() && selectedFiles.length === 0) return;
+    sendMessageMutation.mutate({
+      content: message.trim(),
+      files: selectedFiles,
+      messageType:
+        selectedFiles.length > 0 ? (message.trim() ? "mixed" : "file") : "text",
+    });
   };
 
   const handleCreateChat = (participantId) => {
@@ -214,14 +321,9 @@ const ChatPage = () => {
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
-
-    if (messageDate.toDateString() === today.toDateString()) {
-      return "Today";
-    } else if (messageDate.toDateString() === yesterday.toDateString()) {
-      return "Yesterday";
-    } else {
-      return messageDate.toLocaleDateString();
-    }
+    if (messageDate.toDateString() === today.toDateString()) return "Today";
+    if (messageDate.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return messageDate.toLocaleDateString();
   };
 
   const filteredChats = chats.filter((chat) => {
@@ -230,6 +332,66 @@ const ChatPage = () => {
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
   });
+
+  // Render a single attachment (WhatsApp-style)
+  const renderAttachment = (att, idx, isOwn) => {
+    const isImage = att.fileType && att.fileType.startsWith("image/");
+    const isVideo = att.fileType && att.fileType.startsWith("video/");
+
+    if (isImage) {
+      return (
+        <a key={idx} href={att.fileUrl} target="_blank" rel="noopener noreferrer">
+          <img
+            src={att.fileUrl}
+            alt={att.fileName}
+            className="w-full max-h-72 object-cover block rounded-xl"
+            loading="lazy"
+          />
+        </a>
+      );
+    }
+
+    if (isVideo) {
+      return (
+        <video
+          key={idx}
+          src={att.fileUrl}
+          controls
+          className="w-full max-h-72 rounded-xl block bg-black"
+        />
+      );
+    }
+
+    // Generic file download card
+    return (
+      <a
+        key={idx}
+        href={att.fileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`flex items-center gap-3 px-3 py-2 rounded-xl transition-colors ${
+          isOwn ? "bg-white/15 hover:bg-white/25" : "bg-black/5 hover:bg-black/10"
+        }`}
+      >
+        <div
+          className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+            isOwn ? "bg-white/25" : "bg-primary-100"
+          }`}
+        >
+          <FileText className={`w-4 h-4 ${isOwn ? "text-white" : "text-primary-600"}`} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium truncate">{att.fileName}</p>
+          <p className={`text-xs ${isOwn ? "text-white/60" : "text-gray-500"}`}>
+            Document
+          </p>
+        </div>
+        <Download
+          className={`w-4 h-4 flex-shrink-0 ${isOwn ? "text-white/70" : "text-gray-500"}`}
+        />
+      </a>
+    );
+  };
 
   return (
     <div className="h-screen overflow-hidden">
@@ -246,7 +408,6 @@ const ChatPage = () => {
                 <Plus className="w-4 h-4" />
               </Button>
             </div>
-
             <Input
               placeholder="Search conversations..."
               icon={<Search className="w-4 h-4" />}
@@ -266,7 +427,6 @@ const ChatPage = () => {
                 {filteredChats.map((chat) => {
                   const otherParticipant = getOtherParticipant(chat);
                   const isOnline = isUserOnline(otherParticipant?._id);
-
                   return (
                     <button
                       key={chat._id}
@@ -291,21 +451,18 @@ const ChatPage = () => {
                             <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-slate-900" />
                           )}
                         </div>
-
                         <div className="ml-3 flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <p className="text-sm font-medium text-gray-900 dark:text-slate-100 truncate">
                               {otherParticipant?.name}
                             </p>
                             <p className="text-xs text-gray-500 dark:text-slate-400">
-                              {chat.lastActivity &&
-                                formatTime(chat.lastActivity)}
+                              {chat.lastActivity && formatTime(chat.lastActivity)}
                             </p>
                           </div>
-
                           {chat.lastMessage && (
                             <p className="text-sm text-gray-600 dark:text-slate-400 truncate mt-1">
-                              {chat.lastMessage.content}
+                              {chat.lastMessage.content || "📎 Attachment"}
                             </p>
                           )}
                         </div>
@@ -318,9 +475,7 @@ const ChatPage = () => {
               <div className="flex flex-col items-center justify-center py-12">
                 <MessageSquare className="w-12 h-12 text-gray-400 dark:text-slate-600 mb-3" />
                 <p className="text-gray-500 dark:text-slate-400 text-center">
-                  {searchQuery
-                    ? "No conversations found"
-                    : "No conversations yet"}
+                  {searchQuery ? "No conversations found" : "No conversations yet"}
                 </p>
                 <Button
                   size="sm"
@@ -336,7 +491,25 @@ const ChatPage = () => {
         </div>
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
+        <div
+          className="flex-1 flex flex-col relative"
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDragOver={handleDragOver}
+          onDrop={handleDrop}
+        >
+          {/* Drag-and-drop overlay */}
+          {isDragging && selectedChat && (
+            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-primary-600/20 dark:bg-primary-900/40 backdrop-blur-sm border-4 border-dashed border-primary-500 rounded-xl pointer-events-none">
+              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl px-10 py-8 flex flex-col items-center gap-3">
+                <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/50 flex items-center justify-center">
+                  <Paperclip className="w-8 h-8 text-primary-600" />
+                </div>
+                <p className="text-xl font-semibold text-gray-900 dark:text-slate-100">Drop files to attach</p>
+                <p className="text-sm text-gray-500 dark:text-slate-400">Up to 5 files · Max 10 MB each</p>
+              </div>
+            </div>
+          )}
           {selectedChat ? (
             <>
               {/* Chat Header */}
@@ -347,9 +520,7 @@ const ChatPage = () => {
                       <img
                         src={
                           getOtherParticipant(selectedChat)?.profilePicture ||
-                          `https://ui-avatars.com/api/?name=${
-                            getOtherParticipant(selectedChat)?.name
-                          }&background=667eea&color=fff`
+                          `https://ui-avatars.com/api/?name=${getOtherParticipant(selectedChat)?.name}&background=667eea&color=fff`
                         }
                         alt={getOtherParticipant(selectedChat)?.name}
                         className="w-10 h-10 rounded-full object-cover"
@@ -358,7 +529,6 @@ const ChatPage = () => {
                         <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-slate-900" />
                       )}
                     </div>
-
                     <div className="ml-3">
                       <h2 className="text-lg font-semibold text-gray-900 dark:text-slate-100">
                         {getOtherParticipant(selectedChat)?.name}
@@ -370,7 +540,6 @@ const ChatPage = () => {
                       </p>
                     </div>
                   </div>
-
                   <div className="flex items-center space-x-2">
                     <Button variant="ghost" size="sm">
                       <Phone className="w-4 h-4" />
@@ -386,50 +555,69 @@ const ChatPage = () => {
               </div>
 
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex-1 overflow-y-auto p-4 space-y-2">
                 {messagesLoading ? (
                   <div className="flex justify-center py-8">
                     <LoadingSpinner />
                   </div>
                 ) : messages.length > 0 ? (
                   <>
-                    {messages.map((message, index) => {
-                      const isOwn =
-                        (message.sender?._id || message.senderId) === user._id;
+                    {messages.map((msg, index) => {
+                      const isOwn = (msg.sender?._id || msg.senderId) === user._id;
                       const showDate =
                         index === 0 ||
-                        formatDate(message.createdAt) !==
+                        formatDate(msg.createdAt) !==
                           formatDate(messages[index - 1].createdAt);
+                      const hasAttachments = msg.attachments && msg.attachments.length > 0;
+                      const hasText = msg.content && msg.content.trim();
 
                       return (
-                        <div key={message._id}>
+                        <div key={msg._id}>
                           {showDate && (
                             <div className="text-center my-4">
-                              <span className="bg-gray-100 text-gray-600 text-xs px-3 py-1 rounded-full">
-                                {formatDate(message.createdAt)}
+                              <span className="bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-400 text-xs px-3 py-1 rounded-full">
+                                {formatDate(msg.createdAt)}
                               </span>
                             </div>
                           )}
 
                           <div
-                            className={`flex ${
-                              isOwn ? "justify-end" : "justify-start"
-                            }`}
+                            className={`flex mb-1 ${isOwn ? "justify-end" : "justify-start"}`}
                           >
                             <div
-                              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+                              className={`max-w-xs lg:max-w-sm overflow-hidden rounded-2xl shadow-sm ${
                                 isOwn
                                   ? "bg-primary-600 text-white"
-                                  : "bg-gray-200 text-gray-900"
+                                  : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-slate-100"
                               }`}
                             >
-                              <p className="text-sm">{message.content}</p>
+                              {/* Attachments — rendered first, edge-to-edge like WhatsApp */}
+                              {hasAttachments && (
+                                <div
+                                  className={
+                                    msg.attachments.length === 1
+                                      ? ""
+                                      : "grid grid-cols-2 gap-0.5"
+                                  }
+                                >
+                                  {msg.attachments.map((att, idx) =>
+                                    renderAttachment(att, idx, isOwn)
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Text content */}
+                              {hasText && (
+                                <p className="text-sm px-4 pt-2">{msg.content}</p>
+                              )}
+
+                              {/* Timestamp */}
                               <p
-                                className={`text-xs mt-1 ${
-                                  isOwn ? "text-primary-100" : "text-gray-500"
-                                }`}
+                                className={`text-xs px-4 pb-2 pt-1 ${
+                                  isOwn ? "text-primary-100" : "text-gray-500 dark:text-slate-400"
+                                } text-right`}
                               >
-                                {formatTime(message.createdAt)}
+                                {formatTime(msg.createdAt)}
                               </p>
                             </div>
                           </div>
@@ -440,7 +628,7 @@ const ChatPage = () => {
                     {/* Typing Indicator */}
                     {typingUsers.size > 0 && (
                       <div className="flex justify-start">
-                        <div className="bg-gray-200 text-gray-900 px-4 py-2 rounded-lg">
+                        <div className="bg-gray-200 dark:bg-slate-700 text-gray-900 px-4 py-2 rounded-lg">
                           <div className="flex space-x-1">
                             <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" />
                             <div
@@ -469,31 +657,91 @@ const ChatPage = () => {
               </div>
 
               {/* Message Input */}
-              <div className="bg-white border-t border-gray-200 p-4">
-                <form
-                  onSubmit={handleSendMessage}
-                  className="flex items-center space-x-3"
-                >
-                  <Button variant="ghost" size="sm" type="button">
-                    <Paperclip className="w-4 h-4" />
-                  </Button>
+              <div className="bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 p-4 relative">
+                {/* Emoji Picker */}
+                {showEmojiPicker && (
+                  <div className="absolute bottom-full right-4 mb-2 z-50">
+                    <EmojiPicker onEmojiClick={onEmojiClick} theme="auto" />
+                  </div>
+                )}
 
+                {/* File staging area */}
+                {selectedFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3 p-2 bg-gray-50 dark:bg-slate-800 rounded-xl">
+                    {selectedFiles.map((file, index) => {
+                      const isImg = file.type.startsWith("image/");
+                      return (
+                        <div
+                          key={index}
+                          className="relative group flex items-center gap-2 bg-white dark:bg-slate-700 rounded-lg p-2 text-sm shadow-sm"
+                        >
+                          {isImg ? (
+                            <img
+                              src={URL.createObjectURL(file)}
+                              alt={file.name}
+                              className="w-12 h-12 object-cover rounded-md"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 bg-primary-100 rounded-md flex items-center justify-center">
+                              <FileText className="w-5 h-5 text-primary-600" />
+                            </div>
+                          )}
+                          <span className="truncate max-w-[100px] text-gray-700 dark:text-slate-300">
+                            {file.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeFile(index)}
+                            className="text-gray-400 hover:text-red-500 transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                  {/* File attach */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-2 text-gray-500 hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400 transition-colors"
+                  >
+                    <Paperclip className="w-5 h-5" />
+                  </button>
+
+                  {/* Text input */}
                   <div className="flex-1">
                     <Input
                       placeholder="Type a message..."
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      className="border-0 bg-gray-100 focus:bg-white"
+                      className="border-0 bg-gray-100 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-700 rounded-full"
                     />
                   </div>
 
-                  <Button variant="ghost" size="sm" type="button">
-                    <Smile className="w-4 h-4" />
-                  </Button>
+                  {/* Emoji toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                    className="p-2 text-gray-500 hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400 transition-colors"
+                  >
+                    <Smile className="w-5 h-5" />
+                  </button>
 
+                  {/* Send */}
                   <Button
                     type="submit"
-                    disabled={!message.trim()}
+                    disabled={!message.trim() && selectedFiles.length === 0}
                     loading={sendMessageMutation.isLoading}
                   >
                     <Send className="w-4 h-4" />
@@ -505,10 +753,10 @@ const ChatPage = () => {
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
                 <MessageSquare className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                <h3 className="text-lg font-medium text-gray-900 dark:text-slate-100 mb-2">
                   Select a conversation
                 </h3>
-                <p className="text-gray-600 mb-4">
+                <p className="text-gray-600 dark:text-slate-400 mb-4">
                   Choose a conversation from the sidebar to start messaging.
                 </p>
                 <Button onClick={() => setShowNewChatModal(true)}>
@@ -565,13 +813,9 @@ const ChatPage = () => {
                           className="w-10 h-10 rounded-full object-cover mr-3"
                         />
                         <div>
-                          <p className="font-medium text-gray-900">
-                            {searchUser.name}
-                          </p>
+                          <p className="font-medium text-gray-900">{searchUser.name}</p>
                           {searchUser.company && (
-                            <p className="text-sm text-gray-600">
-                              {searchUser.company}
-                            </p>
+                            <p className="text-sm text-gray-600">{searchUser.company}</p>
                           )}
                           <p className="text-xs text-gray-500 capitalize">
                             {searchUser.userType}
@@ -583,19 +827,15 @@ const ChatPage = () => {
               </div>
             )}
 
-            {newChatUser.length > 2 &&
-              !usersLoading &&
-              searchUsers.length === 0 && (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">No users found</p>
-                </div>
-              )}
+            {newChatUser.length > 2 && !usersLoading && searchUsers.length === 0 && (
+              <div className="text-center py-8">
+                <p className="text-gray-500">No users found</p>
+              </div>
+            )}
 
             {newChatUser.length <= 2 && (
               <div className="text-center py-8">
-                <p className="text-gray-500">
-                  Type at least 3 characters to search
-                </p>
+                <p className="text-gray-500">Type at least 3 characters to search</p>
               </div>
             )}
           </div>

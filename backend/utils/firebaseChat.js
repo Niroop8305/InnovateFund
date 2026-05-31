@@ -39,6 +39,7 @@ export async function addMessageToFirestore(chatId, data) {
     senderId,
     content,
     messageType,
+    attachments: data.attachments || [],
     createdAt, // stored as number (ms)
     readBy: [],
     edited: false,
@@ -72,8 +73,7 @@ export async function addMessageToFirestore(chatId, data) {
 export async function getMessagesFromFirestore(chatId, limit = 50) {
   const currentDb = getDb();
   if (!currentDb) {
-    // Return empty result if Firestore not ready (prevents 500 for chat UI)
-    return [];
+    throw new Error("FIREBASE_NOT_INITIALIZED");
   }
   const snapshot = await currentDb
     .collection(CHATS_COLLECTION)
@@ -102,6 +102,7 @@ export async function getMessagesFromFirestore(chatId, limit = 50) {
       senderId: data.senderId,
       content: data.content,
       messageType: data.messageType || 'text',
+      attachments: data.attachments || [],
       createdAt: createdAtIso,
       readBy: data.readBy || [],
       edited: !!data.edited,

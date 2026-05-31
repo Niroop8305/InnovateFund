@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Send,
   UserPlus,
+  Edit,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "react-query";
@@ -382,6 +383,16 @@ const IdeaDetailPage = () => {
                         Collaborate
                       </Button>
                     )}
+
+                  {user?._id === idea.creator?._id && (
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate(`/ideas/${idea._id}/edit`)}
+                    >
+                      <Edit className="w-4 h-4 mr-2" />
+                      Edit Idea
+                    </Button>
+                  )}
                 </div>
 
                 {/* Description */}

@@ -99,6 +99,12 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
       return res.status(400).json({ message: 'You have already invested in this idea' });
     }
 
+    // Check if investment exceeds funding goal
+    const remainingFunding = idea.fundingGoal - idea.currentFunding;
+    if (amount > remainingFunding) {
+      return res.status(400).json({ message: `Investment amount exceeds the remaining funding goal of $${remainingFunding}` });
+    }
+
     // Add investment
     idea.investments.push({
       investor: req.user._id,
@@ -122,7 +128,7 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
       sender: req.user._id,
       type: 'new_investment',
       title: 'New Investment Received!',
-      message: `${req.user.name} invested $${amount.toLocaleString()} in your idea "${idea.title}"`,
+      message: `${req.user.name} invested $${amount.toLocaleString()} in your idea "${idea.title}".${terms ? ` Terms: ${terms}` : ''}`,
       relatedItem: {
         itemType: 'idea',
         itemId: idea._id

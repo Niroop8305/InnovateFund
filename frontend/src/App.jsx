@@ -1,4 +1,4 @@
-﻿// ...existing code...
+// ...existing code...
 import React, { Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
@@ -15,6 +15,7 @@ const DashboardPage = React.lazy(() => import("./pages/DashboardPage"));
 const IdeasPage = React.lazy(() => import("./pages/IdeasPage"));
 const IdeaDetailPage = React.lazy(() => import("./pages/IdeaDetailPage"));
 const CreateIdeaPage = React.lazy(() => import("./pages/CreateIdeaPage"));
+const EditIdeaPage = React.lazy(() => import("./pages/EditIdeaPage"));
 const InvestorsPage = React.lazy(() => import("./pages/InvestorsPage"));
 const ChatPage = React.lazy(() => import("./pages/ChatPage"));
 const ProfilePage = React.lazy(() => import("./pages/ProfilePage"));
@@ -117,6 +118,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <CreateIdeaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ideas/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <EditIdeaPage />
                 </ProtectedRoute>
               }
             />

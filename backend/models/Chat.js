@@ -44,17 +44,20 @@ const messageSchema = new mongoose.Schema({
   },
   messageType: {
     type: String,
-    enum: ['text', 'file', 'image'],
+    enum: ['text', 'file', 'image', 'mixed'],
     default: 'text'
   },
-  fileUrl: {
-    type: String,
-    default: ''
-  },
-  fileName: {
-    type: String,
-    default: ''
-  },
+  attachments: [
+    {
+      fileName: String,
+      fileUrl: String,
+      fileType: String,
+      uploadedAt: {
+        type: Date,
+        default: Date.now,
+      },
+    },
+  ],
   readBy: [{
     user: {
       type: mongoose.Schema.Types.ObjectId,

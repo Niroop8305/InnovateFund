@@ -28,6 +28,7 @@ const AIAssistantPage = () => {
   const [context, setContext] = useState("general");
   const [ideaContext, setIdeaContext] = useState(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -52,48 +53,7 @@ const AIAssistantPage = () => {
     },
   ];
 
-  // AI Chat mutation
-  const chatMutation = useMutation((data) => api.ai.chat(data), {
-    onSuccess: (response) => {
-      const aiMessage = {
-        id: Date.now() + 1,
-        content: response.data.response,
-        sender: "ai",
-        timestamp: new Date(),
-        context: response.data.context,
-      };
-      setMessages((prev) => [...prev, aiMessage]);
-    },
-    onError: (error) => {
-      console.error("AI Chat error:", error);
-
-      // Get error message from API response or use default
-      let errorContent =
-        "Sorry, I encountered an error. Please try again in a moment.";
-
-      if (error?.response?.data?.error) {
-        errorContent = error.response.data.error;
-      } else if (error?.response?.status === 429) {
-        errorContent =
-          "I'm experiencing high demand right now. Please wait a moment and try again.";
-      } else if (
-        error?.message?.includes("timeout") ||
-        error?.message?.includes("network")
-      ) {
-        errorContent =
-          "Connection issue. Please check your internet and try again.";
-      }
-
-      const errorMessage = {
-        id: Date.now() + 1,
-        content: errorContent,
-        sender: "ai",
-        timestamp: new Date(),
-        isError: true,
-      };
-      setMessages((prev) => [...prev, errorMessage]);
-    },
-  });
+  // Stream handling inside handleSendMessage
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
@@ -134,9 +94,9 @@ const AIAssistantPage = () => {
     }
   }, [user, location.state]);
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputMessage.trim()) return;
+    if (!inputMessage.trim() || isTyping) return;
 
     // Remove suggested prompts from previous messages before adding new message
     setMessages((prev) =>
@@ -171,11 +131,90 @@ const AIAssistantPage = () => {
           content: msg.content,
         }))
     );
-    chatMutation.mutate({
-      messages: messagesForAI,
-      context,
-    });
+    
     setInputMessage("");
+    setIsTyping(true);
+
+    // Add empty AI message placeholder
+    const aiMessageId = Date.now() + 1;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: aiMessageId,
+        content: "",
+        sender: "ai",
+        timestamp: new Date(),
+        context: context,
+      },
+    ]);
+
+    try {
+      const token = localStorage.getItem("authToken");
+      const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
+      
+      const response = await fetch(`${API_BASE_URL}/ai/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          messages: messagesForAI,
+          context,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n').filter(line => line.trim() !== '');
+
+        for (const line of lines) {
+          try {
+            const parsed = JSON.parse(line);
+            if (parsed.message?.content) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMessageId
+                    ? { ...msg, content: msg.content + parsed.message.content }
+                    : msg
+                )
+              );
+            }
+          } catch (e) {
+            console.error("Error parsing chunk line:", e);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("AI Chat error:", error);
+      
+      setMessages((prev) => {
+        // Remove the empty message if it's still empty
+        const withoutEmpty = prev.filter(msg => msg.id !== aiMessageId || msg.content !== "");
+        return [
+          ...withoutEmpty,
+          {
+            id: Date.now() + 2,
+            content: "Sorry, I encountered a connection error. Please try again in a moment.",
+            sender: "ai",
+            timestamp: new Date(),
+            isError: true,
+          }
+        ];
+      });
+    } finally {
+      setIsTyping(false);
+    }
   };
 
   const handleContextChange = (newContext) => {
@@ -486,7 +525,7 @@ const AIAssistantPage = () => {
               </AnimatePresence>
 
               {/* Typing Indicator */}
-              {chatMutation.isLoading && (
+              {isTyping && messages.length > 0 && messages[messages.length - 1].content === "" && (
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -621,16 +660,16 @@ const AIAssistantPage = () => {
 
                 <motion.button
                   type="submit"
-                  disabled={!inputMessage.trim() || chatMutation.isLoading}
+                  disabled={!inputMessage.trim() || isTyping}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   className={`flex-shrink-0 p-3 rounded-xl transition-all duration-200 ${
-                    !inputMessage.trim() || chatMutation.isLoading
+                    !inputMessage.trim() || isTyping
                       ? "bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed"
                       : "bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white shadow-lg shadow-primary-500/30"
                   }`}
                 >
-                  {chatMutation.isLoading ? (
+                  {isTyping ? (
                     <LoadingSpinner size="sm" />
                   ) : (
                     <Send className="w-5 h-5" />

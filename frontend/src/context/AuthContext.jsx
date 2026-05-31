@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react'
 import { api } from '../services/api'
 import toast from 'react-hot-toast'
+import { signInWithGooglePopup } from '../config/firebase'
 
 const AuthContext = createContext(null)
 
@@ -135,13 +136,47 @@ export const AuthProvider = ({ children }) => {
       })
 
       toast.success(`Welcome to InnovateFund, ${user.name}!`)
-      return { success: true }
+      return { success: true, isNewUser: response.data.isNewUser }
 
     } catch (error) {
       const message = error.response?.data?.message || 'Registration failed'
       dispatch({ type: 'ERROR', payload: message })
       toast.error(message)
       return { success: false, error: message }
+    }
+  }
+
+  // Google Login / Register function
+  const loginWithGoogle = async (userType = null) => {
+    dispatch({ type: 'LOADING' })
+
+    try {
+      const { idToken } = await signInWithGooglePopup();
+      
+      const payload = { idToken };
+      if (userType) {
+        payload.userType = userType;
+      }
+      
+      const response = await api.auth.googleLogin(payload);
+      const { user, token } = response.data;
+
+      localStorage.setItem('authToken', token);
+      api.setAuthToken(token);
+
+      dispatch({
+        type: 'LOGIN_SUCCESS',
+        payload: { user, token }
+      });
+
+      toast.success(`Welcome, ${user.name}!`);
+      return { success: true, isNewUser: response.data.isNewUser };
+
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Google authentication failed';
+      dispatch({ type: 'ERROR', payload: message });
+      toast.error(message);
+      return { success: false, error: message };
     }
   }
 
@@ -182,6 +217,7 @@ export const AuthProvider = ({ children }) => {
     ...state,
     login,
     register,
+    loginWithGoogle,
     logout,
     updateUser,
     clearError

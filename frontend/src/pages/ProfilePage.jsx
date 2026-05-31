@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useParams } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   User,
@@ -30,49 +30,6 @@ import Modal from "../components/ui/Modal";
 import toast from "react-hot-toast";
 
 const ProfilePage = () => {
-  // State and logic for editing ideas (must be inside component)
-  const [editingIdea, setEditingIdea] = useState(null);
-  const [editIdeaData, setEditIdeaData] = useState({});
-  // Edit idea mutation
-  const editIdeaMutation = useMutation(
-    ({ id, data }) => api.ideas.editIdea(id, data),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["profile", profileId]);
-        setEditingIdea(null);
-        setEditIdeaData({});
-        toast.success("Idea updated!");
-      },
-      onError: (error) => {
-        toast.error(error.response?.data?.message || "Failed to update idea");
-      },
-    }
-  );
-
-  const handleEditIdea = (idea) => {
-    setEditingIdea(idea);
-    setEditIdeaData({
-      title: idea.title,
-      description: idea.description,
-      category: idea.category,
-      stage: idea.stage,
-      fundingGoal: idea.fundingGoal,
-      tags: idea.tags?.join(", ") || "",
-      status: idea.status,
-    });
-  };
-
-  const handleSaveIdea = (publish = false) => {
-    const data = {
-      ...editIdeaData,
-      tags: editIdeaData.tags
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean),
-      status: publish ? "published" : editIdeaData.status,
-    };
-    editIdeaMutation.mutate({ id: editingIdea._id, data });
-  };
   const { id } = useParams();
   const { user, updateUser } = useAuth();
   const queryClient = useQueryClient();
@@ -83,6 +40,21 @@ const ProfilePage = () => {
 
   const isOwnProfile = !id || id === user?._id;
   const profileId = id || user?._id;
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (location.state?.isNewUser && isOwnProfile) {
+      setIsEditing(true);
+      // Clear the state so it doesn't reopen on refresh
+      navigate(location.pathname, { replace: true, state: {} });
+    } else if (location.state?.editIdeaData && isOwnProfile) {
+      if (!editingIdea) {
+        handleEditIdea(location.state.editIdeaData);
+        navigate(location.pathname, { replace: true, state: {} });
+      }
+    }
+  }, [location.state, isOwnProfile, navigate, location.pathname]);
 
   // Fetch profile data
   const { data: profileResponse, isLoading } = useQuery(
@@ -314,7 +286,7 @@ const ProfilePage = () => {
                   )}
                 </div>
 
-                {isOwnProfile && (
+                {isOwnProfile ? (
                   <Button
                     variant="outline"
                     onClick={handleEditProfile}
@@ -322,6 +294,16 @@ const ProfilePage = () => {
                   >
                     <Edit className="w-4 h-4 mr-2" />
                     Edit Profile
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      navigate("/chat", { state: { selectedUser: profile } });
+                    }}
+                    className="mt-4 sm:mt-0 bg-primary-600 hover:bg-primary-700 text-white"
+                  >
+                    <MessageSquare className="w-4 h-4 mr-2" />
+                    Contact {profile.name ? profile.name.split(' ')[0] : 'User'}
                   </Button>
                 )}
               </div>
@@ -544,17 +526,57 @@ const ProfilePage = () => {
                               {formatCurrency(Number(idea.currentFunding) || 0)}{" "}
                               / {formatCurrency(Number(idea.fundingGoal) || 0)}
                             </div>
-                            {idea.status === "draft" && (
+                            {isOwnProfile && (
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => handleEditIdea(idea)}
+                                onClick={() => navigate(/ideas//edit)}
                               >
                                 <Edit className="w-4 h-4 mr-1" /> Edit
                               </Button>
                             )}
                           </div>
                         </div>
+
+                        {/* Investment Details for the Idea */}
+                        {isOwnProfile && idea.investments && idea.investments.length > 0 && (
+                          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-slate-700">
+                            <h4 className="text-sm font-semibold text-gray-900 dark:text-slate-100 mb-3">
+                              Investment Details ({idea.investments.length})
+                            </h4>
+                            <div className="space-y-3">
+                              {idea.investments.map((inv, idx) => (
+                                <div key={idx} className="flex items-center justify-between bg-gray-50 dark:bg-slate-800/80 p-3 rounded-lg border border-gray-100 dark:border-slate-700">
+                                  <div className="flex items-center space-x-3">
+                                    <img
+                                      src={inv.investor?.profilePicture || `https://ui-avatars.com/api/?name=${inv.investor?.name}&background=random`}
+                                      alt={inv.investor?.name}
+                                      className="w-8 h-8 rounded-full object-cover"
+                                    />
+                                    <div>
+                                      <p className="text-sm font-medium text-gray-900 dark:text-slate-100">
+                                        {inv.investor?.name || "Unknown Investor"}
+                                      </p>
+                                      {inv.investor?.company && (
+                                        <p className="text-xs text-gray-500 dark:text-slate-400">
+                                          {inv.investor.company}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-sm font-bold text-primary-600 dark:text-primary-400">
+                                      {formatCurrency(inv.amount)}
+                                    </p>
+                                    <p className="text-xs text-gray-500 dark:text-slate-400">
+                                      {new Date(inv.investedAt).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -662,25 +684,39 @@ const ProfilePage = () => {
                         }))
                       }
                     />
-                    <div className="flex justify-end space-x-3">
+                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
                       <Button
-                        variant="outline"
-                        onClick={() => setEditingIdea(null)}
+                        variant="danger"
+                        onClick={() => {
+                          if (window.confirm("Are you sure you want to delete this idea? This action cannot be undone.")) {
+                            deleteIdeaMutation.mutate(editingIdea._id);
+                          }
+                        }}
+                        loading={deleteIdeaMutation.isLoading}
+                        type="button"
                       >
-                        Cancel
+                        Delete Idea
                       </Button>
-                      <Button
-                        onClick={() => handleSaveIdea(false)}
-                        loading={editIdeaMutation.isLoading}
-                      >
-                        Save Draft
-                      </Button>
-                      <Button
-                        onClick={() => handleSaveIdea(true)}
-                        loading={editIdeaMutation.isLoading}
-                      >
-                        Publish
-                      </Button>
+                      <div className="flex justify-end space-x-3">
+                        <Button
+                          variant="outline"
+                          onClick={() => setEditingIdea(null)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={() => handleSaveIdea(false)}
+                          loading={editIdeaMutation.isLoading}
+                        >
+                          Save Draft
+                        </Button>
+                        <Button
+                          onClick={() => handleSaveIdea(true)}
+                          loading={editIdeaMutation.isLoading}
+                        >
+                          Publish
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </Modal>

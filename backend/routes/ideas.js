@@ -4,7 +4,7 @@ import Idea from "../models/Idea.js";
 import User from "../models/User.js";
 import { requireRole } from "../middleware/auth.js";
 import { validateRequest, schemas } from "../middleware/validation.js";
-import { uploadFileToFirebase, generateImpactScore } from "../utils/helpers.js";
+import { uploadFileToFirebase, generateImpactScore, deleteFileFromFirebase } from "../utils/helpers.js";
 import { sendNotification } from "../controllers/notificationController.js";
 
 const router = express.Router();
@@ -42,6 +42,37 @@ router.put("/:id", requireRole(["innovator"]), async (req, res) => {
     res.json({ message: "Idea updated successfully", idea });
   } catch (error) {
     console.error("Update idea error:", error);
+    res.status(500).json({ message: "Server error", details: error.message });
+  }
+});
+
+// Delete an idea (only by creator)
+router.delete("/:id", requireRole(["innovator"]), async (req, res) => {
+  try {
+    const idea = await Idea.findById(req.params.id);
+    if (!idea) {
+      return res.status(404).json({ message: "Idea not found" });
+    }
+    if (idea.creator.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+    // Delete all attachments from Firebase
+    if (idea.attachments && idea.attachments.length > 0) {
+      for (const attachment of idea.attachments) {
+        if (attachment.fileUrl) {
+          try {
+            await deleteFileFromFirebase(attachment.fileUrl);
+          } catch (err) {
+            console.error("Failed to delete attachment from Firebase:", err);
+          }
+        }
+      }
+    }
+
+    await Idea.findByIdAndDelete(req.params.id);
+    res.json({ message: "Idea deleted successfully" });
+  } catch (error) {
+    console.error("Delete idea error:", error);
     res.status(500).json({ message: "Server error", details: error.message });
   }
 });
@@ -215,6 +246,52 @@ router.post("/:id/upload", upload.array("files", 5), async (req, res) => {
     });
   } catch (error) {
     console.error("Upload files error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Delete an attachment from an idea
+router.delete("/:id/attachments/:attachmentId", requireRole(["innovator"]), async (req, res) => {
+  try {
+    const idea = await Idea.findById(req.params.id);
+
+    if (!idea) {
+      return res.status(404).json({ message: "Idea not found" });
+    }
+
+    if (idea.creator.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+
+    const initialLength = idea.attachments.length;
+    let deletedAttachmentUrl = null;
+    
+    idea.attachments = idea.attachments.filter((att) => {
+      if (att._id.toString() === req.params.attachmentId) {
+        deletedAttachmentUrl = att.fileUrl;
+        return false;
+      }
+      return true;
+    });
+
+    if (idea.attachments.length === initialLength) {
+      return res.status(404).json({ message: "Attachment not found" });
+    }
+
+    // Delete from Firebase
+    if (deletedAttachmentUrl) {
+      try {
+        await deleteFileFromFirebase(deletedAttachmentUrl);
+      } catch (err) {
+        console.error("Failed to delete attachment from Firebase:", err);
+      }
+    }
+
+    await idea.save();
+
+    res.json({ message: "Attachment deleted successfully", idea });
+  } catch (error) {
+    console.error("Delete attachment error:", error);
     res.status(500).json({ message: "Server error" });
   }
 });
