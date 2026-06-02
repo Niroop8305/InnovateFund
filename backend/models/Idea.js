@@ -156,6 +156,8 @@ const ideaSchema = new mongoose.Schema(
           default: Date.now,
         },
         terms: String,
+        razorpayOrderId: String,
+        razorpayPaymentId: String,
       },
     ],
     githubRepoUrl: {

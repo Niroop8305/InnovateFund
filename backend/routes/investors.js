@@ -3,6 +3,13 @@ import User from '../models/User.js';
 import Idea from '../models/Idea.js';
 import { requireRole } from '../middleware/auth.js';
 import { validateRequest, schemas } from '../middleware/validation.js';
+import Razorpay from 'razorpay';
+import crypto from 'crypto';
+
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_dummykey',
+  key_secret: process.env.RAZORPAY_KEY_SECRET || 'dummy_secret'
+});
 
 const router = express.Router();
 
@@ -75,10 +82,10 @@ router.get('/rooms/:sector', requireRole(['investor']), async (req, res) => {
   }
 });
 
-// Make investment
-router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schemas.makeInvestment), async (req, res) => {
+// Create Razorpay investment order
+router.post('/invest/:ideaId/order', requireRole(['investor']), validateRequest(schemas.makeInvestment), async (req, res) => {
   try {
-    const { amount, terms } = req.body;
+    const { amount } = req.body;
     const { ideaId } = req.params;
 
     if (!amount || amount <= 0) {
@@ -102,7 +109,79 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
     // Check if investment exceeds funding goal
     const remainingFunding = idea.fundingGoal - idea.currentFunding;
     if (amount > remainingFunding) {
-      return res.status(400).json({ message: `Investment amount exceeds the remaining funding goal of $${remainingFunding}` });
+      return res.status(400).json({ message: `Investment amount exceeds the remaining funding goal of ₹${remainingFunding}` });
+    }
+
+    const options = {
+      amount: Math.round(amount * 100), // amount in smallest currency unit
+      currency: "INR",
+      receipt: `inv_${Date.now()}` // Max 40 characters
+    };
+
+    // Razorpay Route Automated Transfers
+    const creator = await User.findById(idea.creator);
+    if (creator && creator.razorpayAccountId) {
+      const platformFee = Math.round((amount * 100) * 0.05); // 5% fee
+      const transferAmount = Math.round(amount * 100) - platformFee;
+      
+      options.transfers = [
+        {
+          account: creator.razorpayAccountId,
+          amount: transferAmount,
+          currency: "INR",
+          notes: {
+            ideaId: ideaId.toString(),
+            type: "investment"
+          },
+          on_hold: 0 // Instantly transfer the funds
+        }
+      ];
+    }
+
+    const order = await razorpay.orders.create(options);
+
+    res.json({
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency
+    });
+
+  } catch (error) {
+    console.error('Create investment order error:', error);
+    if (error.statusCode === 401) {
+      return res.status(500).json({ 
+        message: 'Payment gateway configuration error. Please ensure valid Razorpay API keys are set in the backend environment.' 
+      });
+    }
+    res.status(500).json({ 
+      message: error.error?.description || 'Server error creating order' 
+    });
+  }
+});
+
+// Verify investment payment
+router.post('/invest/:ideaId/verify', requireRole(['investor']), async (req, res) => {
+  try {
+    const { amount, terms, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const { ideaId } = req.params;
+
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ message: 'Valid investment amount is required' });
+    }
+
+    const body = razorpay_order_id + "|" + razorpay_payment_id;
+    const expectedSignature = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || 'dummy_secret')
+      .update(body.toString())
+      .digest("hex");
+
+    if (expectedSignature !== razorpay_signature) {
+      return res.status(400).json({ message: "Invalid payment signature" });
+    }
+
+    const idea = await Idea.findById(ideaId);
+    if (!idea) {
+      return res.status(404).json({ message: 'Idea not found' });
     }
 
     // Add investment
@@ -110,7 +189,9 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
       investor: req.user._id,
       amount,
       terms: terms || '',
-      investedAt: new Date()
+      investedAt: new Date(),
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id
     });
 
     idea.currentFunding += amount;
@@ -128,7 +209,7 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
       sender: req.user._id,
       type: 'new_investment',
       title: 'New Investment Received!',
-      message: `${req.user.name} invested $${amount.toLocaleString()} in your idea "${idea.title}".${terms ? ` Terms: ${terms}` : ''}`,
+      message: `${req.user.name} invested ₹${amount.toLocaleString()} in your idea "${idea.title}".${terms ? ` Terms: ${terms}` : ''}`,
       relatedItem: {
         itemType: 'idea',
         itemId: idea._id
@@ -147,7 +228,7 @@ router.post('/invest/:ideaId', requireRole(['investor']), validateRequest(schema
     });
 
   } catch (error) {
-    console.error('Make investment error:', error);
+    console.error('Verify investment error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

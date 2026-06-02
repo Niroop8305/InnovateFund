@@ -4,6 +4,12 @@ import User from "../models/User.js";
 import Idea from "../models/Idea.js";
 import { uploadFileToFirebase, deleteFileFromFirebase } from "../utils/helpers.js";
 import { validateRequest, schemas } from "../middleware/validation.js";
+import Razorpay from 'razorpay';
+
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test_dummykey',
+  key_secret: process.env.RAZORPAY_KEY_SECRET || 'dummy_secret'
+});
 
 const router = express.Router();
 const upload = multer({
@@ -165,6 +171,56 @@ router.put("/profile", validateRequest(schemas.updateProfile), async (req, res) 
       message: "Update failed",
       error: error.message,
     });
+  }
+});
+
+// Onboard Innovator to Razorpay Route
+router.post("/onboard-razorpay", async (req, res) => {
+  try {
+    if (req.user.userType !== "innovator") {
+      return res.status(403).json({ message: "Only innovators can set up Razorpay Route payouts." });
+    }
+
+    // Skip if already onboarded
+    if (req.user.razorpayAccountId) {
+      return res.status(400).json({ message: "Razorpay account is already connected." });
+    }
+
+    // Call Razorpay API to create a linked account
+    const account = await razorpay.accounts.create({
+      email: req.user.email,
+      name: req.user.name,
+      type: "route",
+      reference_id: req.user._id.toString(),
+      legal_business_name: req.user.name,
+      business_type: "individual",
+      profile: {
+        category: "ecommerce",
+        subcategory: "software",
+        addresses: {
+          registered: {
+            street1: "123 Innovation Drive",
+            city: "Bangalore",
+            state: "KA",
+            postal_code: "560001",
+            country: "IN"
+          }
+        }
+      }
+    });
+
+    req.user.razorpayAccountId = account.id;
+    req.user.razorpayAccountStatus = "active"; // Set to active immediately for MVP test mode
+    await req.user.save();
+
+    res.json({
+      message: "Razorpay account linked successfully",
+      razorpayAccountId: req.user.razorpayAccountId,
+      razorpayAccountStatus: req.user.razorpayAccountStatus,
+    });
+  } catch (error) {
+    console.error("Razorpay onboarding error:", error);
+    res.status(500).json({ message: error.error?.description || "Failed to connect Razorpay account" });
   }
 });
 

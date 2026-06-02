@@ -111,6 +111,7 @@ export const api = {
     deleteAccount: () => axiosInstance.delete("/users/delete"),
     searchUsers: (params) => axiosInstance.get("/users/search", { params }),
     getStats: () => axiosInstance.get("/users/stats"),
+    onboardRazorpay: () => axiosInstance.post("/users/onboard-razorpay"),
   },
 
   // Ideas endpoints
@@ -146,8 +147,10 @@ export const api = {
       axiosInstance.get("/investors/leaderboard", { params }),
     getSectorRoom: (sector, params) =>
       axiosInstance.get(`/investors/rooms/${sector}`, { params }),
-    makeInvestment: (ideaId, data) =>
-      axiosInstance.post(`/investors/invest/${ideaId}`, data),
+    createInvestmentOrder: (ideaId, data) =>
+      axiosInstance.post(`/investors/invest/${ideaId}/order`, data),
+    verifyInvestment: (ideaId, data) =>
+      axiosInstance.post(`/investors/invest/${ideaId}/verify`, data),
     getMyInvestments: () => axiosInstance.get("/investors/my-investments"),
   },
 

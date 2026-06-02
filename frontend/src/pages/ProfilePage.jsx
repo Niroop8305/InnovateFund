@@ -18,7 +18,7 @@ import {
   X,
   Trash2,
   Plus,
-  DollarSign,
+  IndianRupee,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "react-query";
@@ -154,9 +154,9 @@ const ProfilePage = () => {
 
   const formatCurrency = (amount) => {
     const safeAmount = Number(amount);
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-IN", {
       style: "currency",
-      currency: "USD",
+      currency: "INR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(isNaN(safeAmount) ? 0 : safeAmount);
@@ -616,7 +616,7 @@ const ProfilePage = () => {
                             : "Not specified"}
                         </p>
                       </div>
-                      <DollarSign className="w-12 h-12 text-primary-600 dark:text-primary-400 flex-shrink-0" />
+                      <IndianRupee className="w-12 h-12 text-primary-600 dark:text-primary-400 flex-shrink-0" />
                     </div>
                   </div>
 

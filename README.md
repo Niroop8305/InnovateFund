@@ -146,7 +146,7 @@ The chat system is built on a dual-layer architecture: **Firebase Firestore** fo
 | **Multer** | Multipart file upload handling |
 | **Joi** | Request validation schemas |
 | **Nodemailer** | Email notifications |
-| **Google Gemini / Cohere AI** | AI assistant for pitch refinement & evaluation |
+| **Local Ollama (llama3.2:1b)** | AI assistant for pitch refinement & evaluation |
 | **Helmet.js** | Security headers |
 | **express-rate-limit** | DDoS & abuse protection |
 
@@ -168,7 +168,7 @@ The chat system is built on a dual-layer architecture: **Firebase Firestore** fo
 - **Node.js** v16+ — [Download](https://nodejs.org/)
 - **MongoDB** — Local or [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
 - **Firebase Project** — [Console](https://console.firebase.google.com) with Firestore and Storage enabled
-- **Gemini / Cohere API Key** _(Optional)_ — For AI features
+- **Local Ollama** _(Optional)_ — Running locally on port 11434 with llama3.2:1b model for AI features
 
 ### Installation
 
@@ -213,7 +213,7 @@ cd backend
 npm run seed
 ```
 
-Creates 2 test accounts, 5 sample ideas, and demo interactions.
+Creates 2 test accounts, 5 sample ideas, and demo interactions using `mockData.js`. Perfect for cloning and getting started quickly!
 
 #### 6. Start the Application
 
@@ -312,9 +312,8 @@ FRONTEND_URL=http://localhost:5173
 FIREBASE_SERVICE_ACCOUNT={"type":"service_account","project_id":"your-project",...}
 FIREBASE_STORAGE_BUCKET=your-project.appspot.com
 
-# AI Assistant
-COHERE_API_KEY=your_cohere_api_key
-GEMINI_API_KEY=your_gemini_api_key
+# AI Assistant (Currently hardcoded to Local Ollama in aiController.js)
+# Ensure Ollama is running locally on port 11434 if you want to test AI features
 
 # Email Notifications (Optional)
 EMAIL_USER=your_email@gmail.com

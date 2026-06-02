@@ -5,7 +5,7 @@ import {
   TrendingUp,
   Users,
   Lightbulb,
-  DollarSign,
+  IndianRupee,
   Plus,
   ArrowRight,
   Star,
@@ -47,9 +47,9 @@ const DashboardPage = () => {
   const topInvestors = leaderboardData?.data?.investors || [];
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-IN", {
       style: "currency",
-      currency: "USD",
+      currency: "INR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
@@ -194,7 +194,7 @@ const DashboardPage = () => {
               <StatCard
                 title="Total Funding"
                 value={formatCurrency(stats?.data?.stats?.totalFunding || 0)}
-                icon={DollarSign}
+                icon={IndianRupee}
                 color="bg-green-500"
                 change={8}
               />
@@ -225,7 +225,7 @@ const DashboardPage = () => {
               <StatCard
                 title="Total Invested"
                 value={formatCurrency(stats?.data?.stats?.totalInvested || 0)}
-                icon={DollarSign}
+                icon={IndianRupee}
                 color="bg-green-500"
                 change={12}
               />

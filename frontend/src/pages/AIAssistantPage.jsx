@@ -545,6 +545,16 @@ const AIAssistantPage = () => {
         {/* Messages Area */}
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-4xl mx-auto px-4 py-6">
+            <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-3">
+              <Zap className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="font-semibold text-amber-900 dark:text-amber-100">Demo Environment Warning</h4>
+                <p className="text-sm text-amber-800 dark:text-amber-200 mt-1">
+                  This AI feature requires a local Ollama instance (llama3.2:1b) or valid API keys configured on the backend. It may be unavailable in this deployment.
+                </p>
+              </div>
+            </div>
+            
             <div className="space-y-6">
               <AnimatePresence mode="popLayout">
                 {messages.filter(msg => msg.content !== "" || msg.sender !== "ai").map((message, index) => (

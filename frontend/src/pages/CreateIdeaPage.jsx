@@ -854,6 +854,12 @@ The UI will parse this JSON to auto-fill the form, so ensure it perfectly maps t
         size="md"
       >
         <div className="flex flex-col h-[400px]">
+          <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2">
+            <Zap className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800">
+              <strong>Demo Environment:</strong> This feature requires a local Ollama instance (llama3.2:1b) running on the server.
+            </p>
+          </div>
           <div className="flex-1 overflow-y-auto space-y-4 pr-1 mb-2">
             {aiMessages.map((msg) => (
               <div key={msg.id} className="space-y-2">

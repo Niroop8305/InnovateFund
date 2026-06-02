@@ -7,7 +7,7 @@ import {
   Share2,
   Eye,
   Star,
-  DollarSign,
+  IndianRupee,
   Users,
   Calendar,
   Tag,
@@ -47,6 +47,7 @@ const IdeaDetailPage = () => {
   const [showInvestmentModal, setShowInvestmentModal] = useState(false);
   const [showNDAModal, setShowNDAModal] = useState(false);
   const [hasSignedNDA, setHasSignedNDA] = useState(false);
+  const [isInvesting, setIsInvesting] = useState(false);
 
   const navigate = useNavigate();
 
@@ -57,8 +58,8 @@ const IdeaDetailPage = () => {
     context += `📝 Description: ${idea.description}\n\n`;
     context += `🏷️ Category: ${idea.category}\n`;
     context += `🚀 Stage: ${idea.stage}\n`;
-    context += `💰 Funding Goal: $${idea.fundingGoal?.toLocaleString()}\n`;
-    context += `📊 Current Funding: $${idea.currentFunding?.toLocaleString()}\n`;
+    context += `💰 Funding Goal: ₹${idea.fundingGoal?.toLocaleString()}\n`;
+    context += `📊 Current Funding: ₹${idea.currentFunding?.toLocaleString()}\n`;
     context += `⭐ Impact Score: ${idea.impactScore}\n`;
     context += `👍 Likes: ${idea.likes?.length || 0}\n`;
     context += `💬 Comments: ${idea.comments?.length || 0}\n`;
@@ -155,24 +156,15 @@ const IdeaDetailPage = () => {
     }
   );
 
-  // Investment mutation
-  const investmentMutation = useMutation(
-    (data) => api.investors.makeInvestment(id, data),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries(["idea", id]);
-        setShowInvestmentModal(false);
-        setInvestmentAmount("");
-        setInvestmentTerms("");
-        toast.success("Investment made successfully!");
-      },
-      onError: (error) => {
-        toast.error(
-          error.response?.data?.message || "Failed to make investment"
-        );
-      },
-    }
-  );
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
 
   // Collaboration request mutation
   const collaborationMutation = useMutation(
@@ -243,9 +235,9 @@ const IdeaDetailPage = () => {
   );
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-IN", {
       style: "currency",
-      currency: "USD",
+      currency: "INR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
@@ -273,13 +265,77 @@ const IdeaDetailPage = () => {
     }
   };
 
-  const handleInvestment = (e) => {
+  const handleInvestment = async (e) => {
     e.preventDefault();
-    if (investmentAmount && parseFloat(investmentAmount) > 0) {
-      investmentMutation.mutate({
+    if (!investmentAmount || parseFloat(investmentAmount) <= 0) return;
+
+    const res = await loadRazorpayScript();
+    if (!res) {
+      toast.error("Razorpay SDK failed to load. Are you online?");
+      return;
+    }
+
+    try {
+      setIsInvesting(true);
+      // 1. Create order
+      const orderResponse = await api.investors.createInvestmentOrder(id, {
         amount: parseFloat(investmentAmount),
-        terms: investmentTerms,
       });
+
+      const { orderId, amount, currency } = orderResponse.data;
+
+      // 2. Open Razorpay modal
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_dummykey',
+        amount: amount.toString(),
+        currency: currency,
+        name: "InnovateFund",
+        description: `Investment in ${idea?.title}`,
+        order_id: orderId,
+        handler: async function (response) {
+          try {
+            // 3. Verify payment
+            await api.investors.verifyInvestment(id, {
+              amount: parseFloat(investmentAmount),
+              terms: investmentTerms,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+
+            queryClient.invalidateQueries(["idea", id]);
+            setShowInvestmentModal(false);
+            setInvestmentAmount("");
+            setInvestmentTerms("");
+            setIsInvesting(false);
+            toast.success("Investment made successfully!");
+          } catch (verifyError) {
+            setIsInvesting(false);
+            let errorMsg = verifyError.response?.data?.message || "Payment verification failed";
+            if (verifyError.response?.data?.errors?.length > 0) {
+              errorMsg = verifyError.response.data.errors.map(e => e.message).join(", ");
+            }
+            toast.error(errorMsg);
+          }
+        },
+        prefill: {
+          name: user?.name,
+          email: user?.email,
+        },
+        theme: {
+          color: "#4f46e5",
+        },
+      };
+
+      const paymentObject = new window.Razorpay(options);
+      paymentObject.open();
+    } catch (error) {
+      setIsInvesting(false);
+      let errorMsg = error.response?.data?.message || "Failed to initialize payment";
+      if (error.response?.data?.errors?.length > 0) {
+        errorMsg = error.response.data.errors.map(e => e.message).join(", ");
+      }
+      toast.error(errorMsg);
     }
   };
 
@@ -452,7 +508,7 @@ const IdeaDetailPage = () => {
                     idea.creator &&
                     user._id !== idea.creator._id && (
                       <Button onClick={() => setShowInvestmentModal(true)}>
-                        <DollarSign className="w-4 h-4 mr-2" />
+                        <IndianRupee className="w-4 h-4 mr-2" />
                         Invest
                       </Button>
                     )}
@@ -823,7 +879,7 @@ const IdeaDetailPage = () => {
                     className="w-full"
                     onClick={() => setShowInvestmentModal(true)}
                   >
-                    <DollarSign className="w-4 h-4 mr-2" />
+                    <IndianRupee className="w-4 h-4 mr-2" />
                     Invest Now
                   </Button>
                 )}
@@ -959,13 +1015,19 @@ const IdeaDetailPage = () => {
           title="Make Investment"
           size="md"
         >
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <p className="text-xs text-blue-800">
+              <strong>Demo Environment:</strong> Payment gateway may be disabled or in Test Mode depending on deployment configuration. Do not enter real card details if this is a test deployment.
+            </p>
+          </div>
           <form onSubmit={handleInvestment} className="space-y-4">
             <div>
               <Input
-                label="Investment Amount ($)"
+                label="Investment Amount (₹)"
                 type="number"
-                min="1"
-                step="1"
+                min="100"
+                step="100"
                 placeholder="Enter amount"
                 value={investmentAmount}
                 onChange={(e) => setInvestmentAmount(e.target.value)}
@@ -998,7 +1060,7 @@ const IdeaDetailPage = () => {
               <Button
                 type="submit"
                 className="flex-1"
-                loading={investmentMutation.isLoading}
+                loading={isInvesting}
                 disabled={
                   !investmentAmount || parseFloat(investmentAmount) <= 0
                 }

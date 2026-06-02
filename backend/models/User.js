@@ -108,6 +108,15 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    razorpayAccountId: {
+      type: String,
+      default: null,
+    },
+    razorpayAccountStatus: {
+      type: String,
+      enum: ["pending", "active", "rejected"],
+      default: "pending",
+    },
   },
   {
     timestamps: true,
