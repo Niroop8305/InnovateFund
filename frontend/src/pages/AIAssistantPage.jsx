@@ -358,7 +358,7 @@ const AIAssistantPage = () => {
           <div className="max-w-4xl mx-auto px-4 py-6">
             <div className="space-y-6">
               <AnimatePresence mode="popLayout">
-                {messages.map((message, index) => (
+                {messages.filter(msg => msg.content !== "" || msg.sender !== "ai").map((message, index) => (
                   <motion.div
                     key={message.id}
                     initial={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -635,7 +635,7 @@ const AIAssistantPage = () => {
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
             >
-              <div className="relative flex items-end gap-2 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-gray-200 dark:border-slate-700 p-2 focus-within:ring-2 focus-within:ring-primary-500/50 focus-within:border-primary-500 transition-all duration-200">
+              <div className="relative flex items-end gap-2 bg-white dark:bg-slate-800 rounded-full shadow-xl border border-gray-200 dark:border-slate-700 p-2 focus-within:ring-2 focus-within:ring-primary-500/50 focus-within:border-primary-500 transition-all duration-200">
                 <div className="flex-1 max-h-32 overflow-y-auto">
                   <textarea
                     ref={inputRef}
@@ -653,7 +653,7 @@ const AIAssistantPage = () => {
                       }
                     }}
                     rows={1}
-                    className="w-full px-3 py-3 bg-transparent border-0 text-gray-900 dark:text-slate-100 placeholder-gray-500 dark:placeholder-slate-400 focus:outline-none resize-none text-sm"
+                    className="w-full px-4 py-3 !bg-transparent !border-0 text-gray-900 dark:text-slate-100 placeholder-gray-500 dark:placeholder-slate-400 focus:outline-none focus:!ring-0 focus:!shadow-none resize-none text-sm"
                     style={{ minHeight: "44px" }}
                   />
                 </div>
@@ -663,7 +663,7 @@ const AIAssistantPage = () => {
                   disabled={!inputMessage.trim() || isTyping}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  className={`flex-shrink-0 p-3 rounded-xl transition-all duration-200 ${
+                  className={`flex-shrink-0 p-3 rounded-full transition-all duration-200 ${
                     !inputMessage.trim() || isTyping
                       ? "bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed"
                       : "bg-gradient-to-r from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white shadow-lg shadow-primary-500/30"

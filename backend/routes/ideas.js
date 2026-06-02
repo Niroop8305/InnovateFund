@@ -134,7 +134,11 @@ router.get("/", async (req, res) => {
 // Get single idea by ID
 router.get("/:id", async (req, res) => {
   try {
-    const idea = await Idea.findById(req.params.id)
+    const idea = await Idea.findByIdAndUpdate(
+      req.params.id,
+      { $inc: { views: 1 } },
+      { new: true }
+    )
       .populate("creator", "name profilePicture company bio")
       .populate("collaborators.user", "name profilePicture")
       .populate("likes.user", "name")
@@ -144,10 +148,6 @@ router.get("/:id", async (req, res) => {
     if (!idea) {
       return res.status(404).json({ message: "Idea not found" });
     }
-
-    // Increment view count
-    idea.views += 1;
-    await idea.save();
 
     res.json({ idea });
   } catch (error) {

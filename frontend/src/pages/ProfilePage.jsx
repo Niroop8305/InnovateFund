@@ -48,11 +48,6 @@ const ProfilePage = () => {
       setIsEditing(true);
       // Clear the state so it doesn't reopen on refresh
       navigate(location.pathname, { replace: true, state: {} });
-    } else if (location.state?.editIdeaData && isOwnProfile) {
-      if (!editingIdea) {
-        handleEditIdea(location.state.editIdeaData);
-        navigate(location.pathname, { replace: true, state: {} });
-      }
     }
   }, [location.state, isOwnProfile, navigate, location.pathname]);
 
@@ -530,7 +525,7 @@ const ProfilePage = () => {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => navigate(/ideas//edit)}
+                                onClick={() => navigate(`/ideas/${idea._id}/edit`)}
                               >
                                 <Edit className="w-4 h-4 mr-1" /> Edit
                               </Button>
@@ -585,141 +580,7 @@ const ProfilePage = () => {
                     No ideas yet.
                   </p>
                 )}
-                {/* Edit Idea Modal */}
-                <Modal
-                  isOpen={!!editingIdea}
-                  onClose={() => setEditingIdea(null)}
-                  title="Edit Idea"
-                  size="lg"
-                >
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Input
-                        label="Title"
-                        value={
-                          typeof editIdeaData.title === "string"
-                            ? editIdeaData.title
-                            : editIdeaData.title ?? ""
-                        }
-                        onChange={(e) =>
-                          setEditIdeaData((prev) => ({
-                            ...prev,
-                            title: e.target.value,
-                          }))
-                        }
-                      />
-                      <Input
-                        label="Category"
-                        value={
-                          typeof editIdeaData.category === "string"
-                            ? editIdeaData.category
-                            : editIdeaData.category ?? ""
-                        }
-                        onChange={(e) =>
-                          setEditIdeaData((prev) => ({
-                            ...prev,
-                            category: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <Input
-                      label="Stage"
-                      value={
-                        typeof editIdeaData.stage === "string"
-                          ? editIdeaData.stage
-                          : editIdeaData.stage ?? ""
-                      }
-                      onChange={(e) =>
-                        setEditIdeaData((prev) => ({
-                          ...prev,
-                          stage: e.target.value,
-                        }))
-                      }
-                    />
-                    <Input
-                      label="Funding Goal ($)"
-                      type="number"
-                      value={
-                        editIdeaData.fundingGoal === undefined ||
-                        editIdeaData.fundingGoal === null ||
-                        isNaN(Number(editIdeaData.fundingGoal))
-                          ? ""
-                          : String(editIdeaData.fundingGoal)
-                      }
-                      onChange={(e) =>
-                        setEditIdeaData((prev) => ({
-                          ...prev,
-                          fundingGoal: e.target.value,
-                        }))
-                      }
-                    />
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Description
-                      </label>
-                      <textarea
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                        rows={3}
-                        value={editIdeaData.description || ""}
-                        onChange={(e) =>
-                          setEditIdeaData((prev) => ({
-                            ...prev,
-                            description: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <Input
-                      label="Tags (comma separated)"
-                      value={
-                        typeof editIdeaData.tags === "string"
-                          ? editIdeaData.tags
-                          : editIdeaData.tags ?? ""
-                      }
-                      onChange={(e) =>
-                        setEditIdeaData((prev) => ({
-                          ...prev,
-                          tags: e.target.value,
-                        }))
-                      }
-                    />
-                    <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-100 dark:border-slate-800">
-                      <Button
-                        variant="danger"
-                        onClick={() => {
-                          if (window.confirm("Are you sure you want to delete this idea? This action cannot be undone.")) {
-                            deleteIdeaMutation.mutate(editingIdea._id);
-                          }
-                        }}
-                        loading={deleteIdeaMutation.isLoading}
-                        type="button"
-                      >
-                        Delete Idea
-                      </Button>
-                      <div className="flex justify-end space-x-3">
-                        <Button
-                          variant="outline"
-                          onClick={() => setEditingIdea(null)}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          onClick={() => handleSaveIdea(false)}
-                          loading={editIdeaMutation.isLoading}
-                        >
-                          Save Draft
-                        </Button>
-                        <Button
-                          onClick={() => handleSaveIdea(true)}
-                          loading={editIdeaMutation.isLoading}
-                        >
-                          Publish
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </Modal>
+
               </motion.div>
             )}
 

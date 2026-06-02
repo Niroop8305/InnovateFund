@@ -112,7 +112,8 @@ const EditIdeaPage = () => {
     {
       onSuccess: () => {
         toast.success("Idea deleted successfully!");
-        queryClient.invalidateQueries(["profile"]);
+        queryClient.removeQueries(["profile"]);
+        queryClient.removeQueries(["ideas"]);
         navigate("/profile");
       },
       onError: (error) => {
