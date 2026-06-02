@@ -158,6 +158,44 @@ const ideaSchema = new mongoose.Schema(
         terms: String,
       },
     ],
+    githubRepoUrl: {
+      type: String,
+      trim: true,
+      match: [/^https?:\/\/(www\.)?github\.com\/[\w-]+\/[\w.-]+$/, 'Please enter a valid GitHub repository URL'],
+    },
+    liveDemoUrl: {
+      type: String,
+      trim: true,
+    },
+    githubMetrics: {
+      stars: { type: Number, default: 0 },
+      forks: { type: Number, default: 0 },
+      issues: { type: Number, default: 0 },
+      language: { type: String, default: null },
+      lastUpdate: { type: Date, default: null },
+    },
+    certificateHash: {
+      type: String,
+    },
+    investorOnly: {
+      type: Boolean,
+      default: false,
+    },
+    stealthMode: {
+      type: Boolean,
+      default: false,
+    },
+    stealthTeaser: {
+      type: String,
+      maxlength: 150,
+      trim: true,
+    },
+    approvedViewers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
   },
   {
     timestamps: true,

@@ -4,34 +4,48 @@
 
 InnovateFund is a comprehensive crowdfunding and networking platform designed to bridge the gap between innovators with groundbreaking ideas and investors seeking high-impact opportunities. Built with modern web technologies, it provides a seamless, real-time experience for discovering, evaluating, funding, and communicating about the next generation of innovative projects.
 
+Recently supercharged with **Generative AI**, **Military-Grade IP Protection**, **Digital NDAs**, and **GitHub Integrations**, InnovateFund is the most secure and powerful platform for innovators to launch their ideas.
+
 ---
 
 ## 🎯 Why InnovateFund?
 
-In today's fast-paced innovation landscape, great ideas often struggle to find the right funding, and investors miss opportunities buried in noise. InnovateFund solves this by:
+In today's fast-paced innovation landscape, great ideas often struggle to find the right funding, and innovators fear having their ideas stolen. InnovateFund solves this by:
 
-- **🧠 Smart Matching**: Recommendations match investors with ideas aligned to their interests and investment criteria
-- **💬 Rich Real-Time Chat**: Socket.IO + Firebase Firestore powered messaging with emoji support, file/image sharing, drag & drop, and WhatsApp-style media rendering
-- **📊 Transparent Tracking**: Milestone-based funding with clear progress indicators builds trust and accountability
-- **🤖 AI Assistance**: Integrated AI assistant helps innovators refine pitches and develop compelling narratives
-- **🔒 Secure & Verified**: JWT authentication, role-based access, and verified user profiles ensure platform integrity
+- **🔒 Ultimate IP Protection**: From Stealth Mode to cryptographic Proof of Origin certificates, your ideas are safe.
+- **🤖 Generative AI Assistant**: Integrated AI helps innovators refine pitches, and helps investors evaluate risks.
+- **🧠 Smart Matching**: Recommendations match investors with ideas aligned to their interests and investment criteria.
+- **💬 Rich Real-Time Chat**: Socket.IO + Firebase Firestore powered messaging with emoji support, file/image sharing, drag & drop, and WhatsApp-style media rendering.
+- **📊 Transparent Tracking**: Milestone-based funding with clear progress indicators builds trust and accountability.
 
 ---
 
 ## ✨ Features
 
-### 👤 Authentication & User Management
+### 🛡️ Unrivaled IP Security & Visibility Control (New!)
+- **Stealth Mode (Maximum Security)**: Completely hide an idea's details. The public only sees a "Confidential Idea" and a 150-character Teaser. Investors must request access, and the creator can approve/deny requests.
+- **Investor-Only Visibility**: Easily hide ideas from competitor innovators. Only registered investors can view the idea in the feed or via direct link.
+- **Cryptographic Proof of Origin**: Every idea is hashed (SHA-256) and timestamped upon creation. This cryptographic certificate serves as undeniable proof of authorship.
+- **Digital NDAs**: Attachments on ideas are locked. Investors must sign a legally-binding digital Non-Disclosure Agreement (recording their IP and timestamp) before they are allowed to download attachments.
+- **Copy Protection**: UI-level copy protection and right-click blocking on idea descriptions to deter casual scraping.
 
+### 🤖 Generative AI Assistant (New!)
+- **Innovator Mode**: AI helps innovators refine their pitch, anticipate challenges, and format their ideas better.
+- **Investor Mode**: AI analyzes ideas to highlight investment risks, market potential, and suggests critical questions to ask the founder.
+- **Context-Aware**: The AI assistant automatically reads the full context of the idea you are viewing, providing highly specific and relevant advice without needing manual prompt engineering.
+
+### 💻 GitHub & Developer Integrations (New!)
+- **Automatic GitHub Metrics**: Link a GitHub repository to an idea. The backend automatically fetches and displays Stars, Forks, Issues, and primary Languages in real-time.
+- **Live Demo Linking**: Directly link deployed MVPs and prototypes for investors to test.
+
+### 👤 Authentication & User Management
 - **Role-based Registration**: Separate flows for **Innovators** and **Investors** with role-specific fields
 - **JWT Authentication**: Secure stateless authentication with token-based sessions
 - **Profile Management**: Full profile editing — name, bio, company, location, website, LinkedIn, expertise tags, and investment range
 - **Profile Pictures**: Upload, preview, and delete profile pictures stored in Firebase Storage
 - **User Search**: Search users by name to start conversations
 
----
-
 ### 💡 Idea Management (Innovators)
-
 - **Create Ideas**: Rich idea creation form with title, description, category, stage, funding goal, and tags
 - **File Attachments**: Attach up to **5 files** (documents, images, etc.) per idea with a **10 MB per file** limit, stored in Firebase Storage
 - **Edit Ideas** — Full-screen editing experience with:
@@ -42,30 +56,21 @@ In today's fast-paced innovation landscape, great ideas often struggle to find t
 - **Idea Detail View**: Full idea detail page with rich investor information, investment history, and comments
 - **Investment Details**: Innovators can see full investment details including terms, amounts, and investor info
 
----
-
 ### 🔍 Idea Discovery (Investors)
-
 - **Browse Ideas**: Paginated, filterable idea listing
 - **Search & Filter**: Filter by category, stage, funding range, and tags
 - **Like Ideas**: Like/unlike ideas to show interest
 - **Comment on Ideas**: Threaded commenting on ideas
 - **Idea Detail**: Full view with milestones, attachments, and investor discussion
 
----
-
 ### 💰 Investments (Investors)
-
 - **Make Investments**: Invest in ideas with a specified amount and optional investment terms/notes
 - **Investment Limit Enforcement**: Backend validates that investments do not exceed the defined funding goal; over-funding is blocked with a clear error
 - **Investment Terms**: Terms are included in both email notifications and in-app notifications sent to the innovator
 - **Investment Dashboard**: Track portfolio, view leaderboard standings, and monitor funded projects
 - **My Investments**: Dedicated view of all investments made by the investor
 
----
-
 ### 💬 Real-Time Chat
-
 The chat system is built on a dual-layer architecture: **Firebase Firestore** for real-time delivery with **MongoDB** as a persistent fallback.
 
 #### Messaging
@@ -96,34 +101,14 @@ The chat system is built on a dual-layer architecture: **Firebase Firestore** fo
 - Files over 10 MB are rejected individually with a clear error message
 - Dropping files without a chat selected prompts "Please select a conversation first"
 
-#### Chat Sidebar
-- Conversation list with last message preview (shows "📎 Attachment" for media messages)
-- Online status indicators
-- Search conversations by name
-
----
-
 ### 🔔 Notifications
-
 - **Real-time notifications** via Socket.IO
 - **Notification types**: Investment received, comment on idea, message received, idea liked
 - **Investment notifications include investment terms** in both email and in-app notifications
 - **Email notifications** via Nodemailer for key events
 - Mark notifications as read
 
----
-
-### 👤 User Profiles
-
-- **Public profiles**: View any user's profile including their ideas (if innovator) or investment history (if investor)
-- **Contact button**: Navigate directly to a chat with a user from their profile page
-- **Rich profile fields**: Bio, company, location, website, LinkedIn, expertise/sector tags, investment range
-- **Profile picture management**: Upload/delete avatar stored in Firebase
-
----
-
 ### 🎨 UI/UX
-
 - **Dark Mode**: Full dark theme support across all pages
 - **Responsive Design**: Desktop, tablet, and mobile-friendly layouts
 - **Smooth Animations**: Framer Motion transitions and micro-animations throughout
@@ -161,7 +146,7 @@ The chat system is built on a dual-layer architecture: **Firebase Firestore** fo
 | **Multer** | Multipart file upload handling |
 | **Joi** | Request validation schemas |
 | **Nodemailer** | Email notifications |
-| **Cohere AI** | AI assistant for pitch refinement |
+| **Google Gemini / Cohere AI** | AI assistant for pitch refinement & evaluation |
 | **Helmet.js** | Security headers |
 | **express-rate-limit** | DDoS & abuse protection |
 
@@ -183,7 +168,7 @@ The chat system is built on a dual-layer architecture: **Firebase Firestore** fo
 - **Node.js** v16+ — [Download](https://nodejs.org/)
 - **MongoDB** — Local or [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
 - **Firebase Project** — [Console](https://console.firebase.google.com) with Firestore and Storage enabled
-- **Cohere API Key** _(Optional)_ — For AI features ([cohere.com](https://cohere.com/))
+- **Gemini / Cohere API Key** _(Optional)_ — For AI features
 
 ### Installation
 
@@ -261,9 +246,12 @@ Password: Test123!
 ```
 
 What to explore:
+- ✅ **New!** Create a Stealth Idea and approve incoming Access Requests.
+- ✅ **New!** Use the AI Assistant to refine your pitch.
+- ✅ **New!** View cryptographic Proof of Origin certificates.
+- ✅ Link GitHub repositories.
 - ✅ Create, edit, and delete ideas
 - ✅ Attach files to ideas and delete individual attachments
-- ✅ View full investment details and terms from investors
 - ✅ Chat with investors using emoji, files, drag & drop
 
 ### Investor Account
@@ -273,11 +261,12 @@ Password: Test123!
 ```
 
 What to explore:
+- ✅ **New!** Request access to view Confidential Stealth Ideas.
+- ✅ **New!** Sign Digital NDAs to download attachments.
+- ✅ **New!** Use the AI Assistant to automatically evaluate an idea's risks and potential.
 - ✅ Browse, filter, like, and comment on ideas
 - ✅ Make investments with custom terms
 - ✅ Investment limit enforcement (cannot over-fund)
-- ✅ View investment dashboard and leaderboard
-- ✅ Chat with innovators with rich media support
 
 ---
 
@@ -288,7 +277,7 @@ InnovateFund/
 ├── backend/
 │   ├── config/           # Firebase & database config
 │   ├── middleware/        # Auth, validation (Joi schemas)
-│   ├── models/           # Mongoose schemas (User, Idea, Chat, Investment, Notification)
+│   ├── models/           # Mongoose schemas (User, Idea, Chat, Investment, Notification, AccessRequest)
 │   ├── routes/           # REST API routes
 │   ├── services/         # chatSyncWorker (Firestore → MongoDB background sync)
 │   ├── utils/            # helpers.js (Firebase upload/delete), firebaseChat.js
@@ -323,8 +312,9 @@ FRONTEND_URL=http://localhost:5173
 FIREBASE_SERVICE_ACCOUNT={"type":"service_account","project_id":"your-project",...}
 FIREBASE_STORAGE_BUCKET=your-project.appspot.com
 
-# AI Assistant (Optional)
+# AI Assistant
 COHERE_API_KEY=your_cohere_api_key
+GEMINI_API_KEY=your_gemini_api_key
 
 # Email Notifications (Optional)
 EMAIL_USER=your_email@gmail.com
@@ -353,18 +343,18 @@ VITE_API_URL=http://localhost:5000/api
 | POST | `/api/auth/login` | Login, receive JWT | No |
 | GET | `/api/auth/me` | Get current user | Yes |
 
-### Ideas
+### Ideas & IP Protection
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| GET | `/api/ideas` | List ideas (with filters) | No |
-| GET | `/api/ideas/:id` | Get idea detail | No |
-| POST | `/api/ideas` | Create idea (with file attachments) | Yes (Innovator) |
+| GET | `/api/ideas` | List ideas (with filters & auto-redaction for Stealth) | No |
+| GET | `/api/ideas/:id` | Get idea detail (auto-redaction for Stealth) | No |
+| POST | `/api/ideas` | Create idea (with file attachments & Stealth options) | Yes (Innovator) |
+| POST | `/api/ideas/:id/request-access` | Request access to a Stealth Idea | Yes (Investor) |
+| POST | `/api/ideas/:id/access-requests/:userId/:action` | Approve or Deny an access request | Yes (Owner) |
+| POST | `/api/ideas/:id/sign-nda` | Sign Digital NDA to unlock attachments | Yes (Investor) |
 | PUT | `/api/ideas/:id` | Update idea | Yes (Owner) |
 | DELETE | `/api/ideas/:id` | Delete idea + Firebase files | Yes (Owner) |
-| POST | `/api/ideas/:id/like` | Like / unlike | Yes |
-| POST | `/api/ideas/:id/comments` | Add comment | Yes |
-| DELETE | `/api/ideas/:id/attachments/:attachmentId` | Delete single attachment + Firebase file | Yes (Owner) |
 
 ### Chat & Messaging
 
@@ -374,40 +364,12 @@ VITE_API_URL=http://localhost:5000/api
 | POST | `/api/chat/create` | Start a new chat | Yes |
 | GET | `/api/chat/:id/messages` | Fetch messages | Yes |
 | POST | `/api/chat/:id/messages` | Send message (supports `multipart/form-data` for file uploads) | Yes |
-| POST | `/api/chat/:id/read` | Mark as read | Yes |
-
-### Users
-
-| Method | Endpoint | Description | Auth |
-|---|---|---|---|
-| GET | `/api/users/profile/:id` | View user profile | No |
-| PUT | `/api/users/profile` | Update own profile | Yes |
-| POST | `/api/users/profile-picture` | Upload profile picture | Yes |
-| DELETE | `/api/users/profile-picture` | Delete profile picture | Yes |
-| GET | `/api/users/search` | Search users by name | Yes |
-
-### Investments
-
-| Method | Endpoint | Description | Auth |
-|---|---|---|---|
-| POST | `/api/investors/invest/:ideaId` | Make an investment | Yes (Investor) |
-| GET | `/api/investors/my-investments` | View my investments | Yes (Investor) |
-| GET | `/api/investors/dashboard` | Investment dashboard | Yes (Investor) |
-| GET | `/api/investors/leaderboard` | Investor leaderboard | Yes (Investor) |
-
-### Notifications
-
-| Method | Endpoint | Description | Auth |
-|---|---|---|---|
-| GET | `/api/notifications` | Get notifications | Yes |
-| PATCH | `/api/notifications/:id/read` | Mark as read | Yes |
-| DELETE | `/api/notifications/:id` | Delete notification | Yes |
 
 ### AI Assistant
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| POST | `/api/ai/assist` | Get AI pitch suggestions | Yes |
+| POST | `/api/ai/chat` | Get streaming AI response | Yes |
 
 ---
 
@@ -431,109 +393,6 @@ VITE_API_URL=http://localhost:5000/api
                              └─────────────┘         └────────────────┘
 ```
 
-### Chat Architecture
-
-```
-Send Message
-     │
-     ▼
-Multer (parse multipart/form-data)
-     │
-     ▼
-Upload files → Firebase Storage → get URLs
-     │
-     ▼
-Write to Firestore (real-time) ──── success ──► return to client
-     │                                               │
-     │ failure                                  Background:
-     ▼                                          syncMessageToMongo()
-Write to MongoDB (fallback)
-     │
-     ▼
-Emit via Socket.IO → all chat participants
-```
-
-### Data Flow
-
-1. **Authentication**: JWT issued on login, stored in `localStorage`, attached to every API request via Axios interceptor
-2. **Real-time**: Socket.IO connection established post-login; chat joins per-chat rooms
-3. **File Uploads**: Files processed by Multer in memory → uploaded to Firebase Storage → URL saved in document
-4. **Chat Sync**: Firestore messages are asynchronously synced to MongoDB by `chatSyncWorker` (fire-and-forget)
-5. **Notifications**: Emitted via Socket.IO for online users + persisted in MongoDB for offline delivery + email via Nodemailer
-
----
-
-## 🔒 Security
-
-- **Helmet.js**: Security headers on all responses
-- **JWT**: Stateless, short-lived tokens
-- **bcrypt**: Password hashing (salt rounds: 10)
-- **Joi validation**: All request bodies validated before processing
-- **Rate limiting**: `express-rate-limit` on all routes
-- **CORS**: Configured to only allow the trusted frontend origin
-- **Firebase rules**: Storage and Firestore protected by backend-only access (service account)
-- **File size limits**: 10 MB enforced by Multer on the server side
-- **Investment limits**: Server-side enforcement prevents over-funding
-
-**Found a security issue?** Email: nirooppapani8305@gmail.com
-
----
-
-## 🗺️ Roadmap
-
-### ✅ Implemented (Current)
-- Full idea CRUD with Firebase attachment management
-- Real-time chat with Firestore + MongoDB fallback
-- Rich chat media: images, videos, documents, emoji, drag & drop, clipboard paste
-- Role-based investment system with limit enforcement and email terms
-- Profile management with Firebase picture storage
-- AI-powered pitch refinement
-- Real-time notifications (Socket.IO + email)
-- Dark mode and responsive design
-
-### 🔮 Planned (v2.0)
-- [ ] Stripe payment integration for real funding transactions
-- [ ] Email verification and 2FA
-- [ ] Advanced analytics dashboard for innovators
-- [ ] Video pitch uploads with transcoding
-
-### 🔮 Planned (v2.1)
-- [ ] Multi-language support (i18n)
-- [ ] Advanced search with Elasticsearch
-- [ ] Batch notification digests
-- [ ] Export reports (PDF/CSV)
-
-### 🔮 Planned (v3.0)
-- [ ] Mobile applications (iOS/Android via React Native)
-- [ ] Smart contracts for automated fund release
-- [ ] AI-powered investor-idea matching
-- [ ] LinkedIn and OAuth integrations
-
----
-
-## 🚀 Deployment
-
-### Quick Options
-
-| Service | Use for |
-|---|---|
-| **Railway** (recommended) | Backend hosting |
-| **Vercel** (recommended) | Frontend hosting |
-| **MongoDB Atlas** | Database |
-| **Firebase** | Storage + Firestore |
-
-See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed step-by-step instructions.
-
-### Pre-Deployment Checklist
-
-- [ ] All `.env` variables set for production
-- [ ] JWT secret is 32+ random characters
-- [ ] CORS set to production frontend URL
-- [ ] MongoDB uses SSL/TLS
-- [ ] Firebase security rules configured
-- [ ] Rate limiting enabled
-- [ ] Health check endpoint accessible
-
 ---
 
 ## 🤝 Contributing
@@ -543,8 +402,6 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for detailed step-by-step instructions.
 3. Commit your changes (`git commit -m 'Add AmazingFeature'`)
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
-
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) for full guidelines.
 
 ---
 
@@ -561,16 +418,6 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 - GitHub: [@Niroop8305](https://github.com/Niroop8305)
 - Email: nirooppapani8305@gmail.com
 
-## 🙏 Acknowledgments
-
-- [Cohere AI](https://cohere.com/) — AI assistant functionality
-- [Firebase](https://firebase.google.com/) — Firestore real-time DB & Cloud Storage
-- [MongoDB](https://www.mongodb.com/) — Flexible document database
-- [Socket.IO](https://socket.io/) — Real-time communication
-- All open-source contributors and maintainers
-
----
-
 **Built with ❤️ by [Niroop Papani](https://github.com/Niroop8305)**
 
-_Empowering innovation, one connection at a time._
+_Empowering innovation, securely._

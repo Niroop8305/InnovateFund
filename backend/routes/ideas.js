@@ -1,10 +1,12 @@
 import express from "express";
 import multer from "multer";
+import crypto from "crypto";
 import Idea from "../models/Idea.js";
 import User from "../models/User.js";
-import { requireRole } from "../middleware/auth.js";
+import AccessRequest from "../models/AccessRequest.js";
+import { requireRole, optionalAuth } from "../middleware/auth.js";
 import { validateRequest, schemas } from "../middleware/validation.js";
-import { uploadFileToFirebase, generateImpactScore, deleteFileFromFirebase } from "../utils/helpers.js";
+import { uploadFileToFirebase, generateImpactScore, deleteFileFromFirebase, fetchGitHubMetrics } from "../utils/helpers.js";
 import { sendNotification } from "../controllers/notificationController.js";
 
 const router = express.Router();
@@ -31,12 +33,29 @@ router.put("/:id", requireRole(["innovator"]), async (req, res) => {
       "fundingGoal",
       "tags",
       "status",
+      "githubRepoUrl",
+      "liveDemoUrl",
+      "investorOnly",
+      "stealthMode",
+      "stealthTeaser",
     ];
+    let githubRepoChanged = false;
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
+        if (field === "githubRepoUrl" && idea.githubRepoUrl !== req.body[field]) {
+          githubRepoChanged = true;
+        }
         idea[field] = req.body[field];
       }
     });
+
+    if (githubRepoChanged && idea.githubRepoUrl) {
+      const metrics = await fetchGitHubMetrics(idea.githubRepoUrl);
+      if (metrics) idea.githubMetrics = metrics;
+    } else if (githubRepoChanged && !idea.githubRepoUrl) {
+      idea.githubMetrics = undefined;
+    }
+
     await idea.save();
     await idea.populate("creator", "name profilePicture company");
     res.json({ message: "Idea updated successfully", idea });
@@ -78,7 +97,7 @@ router.delete("/:id", requireRole(["innovator"]), async (req, res) => {
 });
 
 // Get all published ideas with filtering and pagination
-router.get("/", async (req, res) => {
+router.get("/", optionalAuth, async (req, res) => {
   try {
     const {
       page = 1,
@@ -98,6 +117,14 @@ router.get("/", async (req, res) => {
       filter.$text = { $search: search };
     }
 
+    // Investor-Only Visibility Logic
+    if (!req.user || req.user.userType !== "investor") {
+      filter.$or = [
+        { investorOnly: { $ne: true } },
+        ...(req.user ? [{ creator: req.user._id }] : []),
+      ];
+    }
+
     const sortOptions = {
       createdAt: { createdAt: -1 },
       likes: { likes: -1 },
@@ -105,13 +132,32 @@ router.get("/", async (req, res) => {
       impact: { impactScore: -1 },
     };
 
-    const ideas = await Idea.find(filter)
+    let ideas = await Idea.find(filter)
       .populate("creator", "name profilePicture company")
       .populate("likes.user", "name")
       .populate("comments.user", "name profilePicture")
       .sort(sortOptions[sortBy] || { createdAt: -1 })
       .skip(parseInt(skip))
       .limit(parseInt(limit));
+
+    // Redact Stealth Mode ideas
+    ideas = ideas.map((idea) => {
+      const ideaObj = idea.toObject();
+      if (ideaObj.stealthMode) {
+        const isCreator = req.user && ideaObj.creator._id.toString() === req.user._id.toString();
+        const isApproved = req.user && ideaObj.approvedViewers && ideaObj.approvedViewers.some(id => id.toString() === req.user._id.toString());
+        
+        if (!isCreator && !isApproved) {
+          ideaObj.title = "Confidential Idea";
+          ideaObj.description = ideaObj.stealthTeaser || "This idea is in stealth mode.";
+          ideaObj.attachments = [];
+          ideaObj.githubRepoUrl = null;
+          ideaObj.liveDemoUrl = null;
+          ideaObj._isRedacted = true;
+        }
+      }
+      return ideaObj;
+    });
 
     const total = await Idea.countDocuments(filter);
 
@@ -132,7 +178,7 @@ router.get("/", async (req, res) => {
 });
 
 // Get single idea by ID
-router.get("/:id", async (req, res) => {
+router.get("/:id", optionalAuth, async (req, res) => {
   try {
     const idea = await Idea.findByIdAndUpdate(
       req.params.id,
@@ -149,7 +195,29 @@ router.get("/:id", async (req, res) => {
       return res.status(404).json({ message: "Idea not found" });
     }
 
-    res.json({ idea });
+    // Protection logic for investorOnly ideas
+    if (idea.investorOnly && (!req.user || (req.user.userType !== "investor" && idea.creator._id.toString() !== req.user._id.toString()))) {
+      return res.status(403).json({ message: "This idea is restricted to investors only." });
+    }
+
+    let ideaObj = idea.toObject();
+
+    // Redact Stealth Mode idea
+    if (ideaObj.stealthMode) {
+      const isCreator = req.user && ideaObj.creator._id.toString() === req.user._id.toString();
+      const isApproved = req.user && ideaObj.approvedViewers && ideaObj.approvedViewers.some(id => id.toString() === req.user._id.toString());
+      
+      if (!isCreator && !isApproved) {
+        ideaObj.title = "Confidential Idea";
+        ideaObj.description = ideaObj.stealthTeaser || "This idea is in stealth mode.";
+        ideaObj.attachments = [];
+        ideaObj.githubRepoUrl = null;
+        ideaObj.liveDemoUrl = null;
+        ideaObj._isRedacted = true; // Flag for frontend
+      }
+    }
+
+    res.json({ idea: ideaObj });
   } catch (error) {
     console.error("Get idea error:", error);
     res.status(500).json({ message: "Server error" });
@@ -163,7 +231,7 @@ router.post(
   validateRequest(schemas.createIdea),
   async (req, res) => {
     try {
-      const { title, description, category, stage, fundingGoal, tags } =
+      const { title, description, category, stage, fundingGoal, tags, githubRepoUrl, liveDemoUrl, investorOnly, stealthMode, stealthTeaser } =
         req.body;
 
       // Generate AI impact score (dummy implementation)
@@ -174,6 +242,15 @@ router.post(
         stage,
       });
 
+      let githubMetrics = undefined;
+      if (githubRepoUrl) {
+        githubMetrics = await fetchGitHubMetrics(githubRepoUrl);
+      }
+
+      // Generate digital proof of origin
+      const hashContent = `${title}:${description}:${req.user._id}:${Date.now()}`;
+      const certificateHash = crypto.createHash('sha256').update(hashContent).digest('hex');
+
       const idea = new Idea({
         title,
         description,
@@ -183,6 +260,13 @@ router.post(
         tags: tags || [],
         creator: req.user._id,
         impactScore,
+        githubRepoUrl,
+        liveDemoUrl,
+        githubMetrics: githubMetrics || undefined,
+        certificateHash,
+        investorOnly: investorOnly || false,
+        stealthMode: stealthMode || false,
+        stealthTeaser: stealthTeaser || "",
       });
 
       await idea.save();
@@ -440,6 +524,110 @@ router.post("/:id/collaborate", async (req, res) => {
     res.json({ message: "Collaboration request sent successfully" });
   } catch (error) {
     console.error("Collaborate request error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+// ==========================================
+// STEALTH MODE: Access Requests
+// ==========================================
+
+// Request access to a stealth idea (investor only)
+router.post("/:id/request-access", requireRole(["investor"]), async (req, res) => {
+  try {
+    const idea = await Idea.findById(req.params.id);
+    if (!idea) return res.status(404).json({ message: "Idea not found" });
+    if (!idea.stealthMode) return res.status(400).json({ message: "Idea is not in stealth mode" });
+
+    // Check if already requested
+    const existing = await AccessRequest.findOne({ idea: idea._id, user: req.user._id });
+    if (existing) {
+      return res.status(400).json({ message: "You have already requested access." });
+    }
+
+    const request = new AccessRequest({
+      idea: idea._id,
+      user: req.user._id,
+      status: "pending"
+    });
+    await request.save();
+
+    // Send notification to creator
+    await sendNotification({
+      recipient: idea.creator,
+      sender: req.user._id,
+      type: "system",
+      title: "Access Request",
+      message: `${req.user.name} has requested access to view your confidential idea "${idea.title}".`,
+      relatedItem: { itemType: "idea", itemId: idea._id },
+      actionUrl: `/ideas/${idea._id}`,
+    });
+
+    res.json({ message: "Access request sent successfully." });
+  } catch (error) {
+    console.error("Request access error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Get pending access requests (creator only)
+router.get("/:id/access-requests", requireRole(["innovator", "investor"]), async (req, res) => {
+  try {
+    const idea = await Idea.findById(req.params.id);
+    if (!idea) return res.status(404).json({ message: "Idea not found" });
+    if (idea.creator.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Not authorized to view requests" });
+    }
+
+    const requests = await AccessRequest.find({ idea: idea._id, status: "pending" })
+      .populate("user", "name profilePicture bio company investmentRange");
+    
+    res.json({ requests });
+  } catch (error) {
+    console.error("Get access requests error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Approve or Deny access request (creator only)
+router.post("/:id/access-requests/:userId/:action", requireRole(["innovator", "investor"]), async (req, res) => {
+  try {
+    const { action, userId } = req.params;
+    if (!["approve", "deny"].includes(action)) {
+      return res.status(400).json({ message: "Invalid action" });
+    }
+
+    const idea = await Idea.findById(req.params.id);
+    if (!idea) return res.status(404).json({ message: "Idea not found" });
+    if (idea.creator.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+
+    const request = await AccessRequest.findOne({ idea: idea._id, user: userId, status: "pending" });
+    if (!request) return res.status(404).json({ message: "Pending request not found" });
+
+    request.status = action === "approve" ? "approved" : "denied";
+    request.respondedAt = new Date();
+    await request.save();
+
+    if (action === "approve") {
+      idea.approvedViewers.push(userId);
+      await idea.save();
+    }
+
+    // Notify user
+    await sendNotification({
+      recipient: userId,
+      sender: req.user._id,
+      type: "system",
+      title: `Access ${action === "approve" ? "Granted" : "Denied"}`,
+      message: `Your request to view the confidential idea "${idea.title}" has been ${action}d.`,
+      relatedItem: { itemType: "idea", itemId: idea._id },
+      actionUrl: `/ideas/${idea._id}`,
+    });
+
+    res.json({ message: `Access request ${action}d.` });
+  } catch (error) {
+    console.error("Handle access request error:", error);
     res.status(500).json({ message: "Server error" });
   }
 });

@@ -60,6 +60,11 @@ export const schemas = {
       .required(),
     fundingGoal: Joi.number().min(1000).required(),
     tags: Joi.array().items(Joi.string().max(30)).max(10).optional(),
+    githubRepoUrl: Joi.string().uri().pattern(/^https?:\/\/(www\.)?github\.com\/[\w-]+\/[\w.-]+$/).optional().allow(""),
+    liveDemoUrl: Joi.string().uri().optional().allow(""),
+    investorOnly: Joi.boolean().default(false),
+    stealthMode: Joi.boolean().default(false),
+    stealthTeaser: Joi.string().max(150).allow("").optional(),
   }),
 
   addComment: Joi.object({

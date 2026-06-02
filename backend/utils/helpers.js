@@ -4,6 +4,38 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import axios from 'axios';
 import crypto from 'crypto';
+
+export const fetchGitHubMetrics = async (githubRepoUrl) => {
+  if (!githubRepoUrl) return null;
+  
+  try {
+    const urlObj = new URL(githubRepoUrl);
+    const pathParts = urlObj.pathname.split('/').filter(Boolean);
+    if (pathParts.length < 2) return null;
+    
+    const owner = pathParts[0];
+    const repo = pathParts[1];
+    
+    const response = await axios.get(`https://api.github.com/repos/${owner}/${repo}`, {
+      headers: {
+        'Accept': 'application/vnd.github.v3+json'
+      }
+    });
+    
+    const data = response.data;
+    return {
+      stars: data.stargazers_count || 0,
+      forks: data.forks_count || 0,
+      issues: data.open_issues_count || 0,
+      language: data.language || null,
+      lastUpdate: data.updated_at || null
+    };
+  } catch (error) {
+    console.error("Error fetching GitHub metrics:", error.message);
+    return null;
+  }
+};
+
 export const uploadFileToFirebase = async (file, folderPath) => {
   try {
     if (!bucket) {

@@ -36,6 +36,21 @@ export const authMiddleware = async (req, res, next) => {
     res.status(401).json({ message: "Token is not valid" });
   }
 };
+export const optionalAuth = async (req, res, next) => {
+  try {
+    const token = req.header("Authorization")?.replace("Bearer ", "");
+    if (token) {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id).select("-password");
+      if (user) {
+        req.user = user;
+      }
+    }
+    next();
+  } catch (error) {
+    next(); // Just continue without req.user
+  }
+};
 
 export const requireRole = (roles) => {
   return (req, res, next) => {

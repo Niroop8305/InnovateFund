@@ -136,6 +136,10 @@ export const api = {
     addComment: (id, data) => axiosInstance.post(`/ideas/${id}/comments`, data),
     requestCollaboration: (id) =>
       axiosInstance.post(`/ideas/${id}/collaborate`),
+    requestAccess: (id) => axiosInstance.post(`/ideas/${id}/request-access`),
+    getAccessRequests: (id) => axiosInstance.get(`/ideas/${id}/access-requests`),
+    approveAccess: (id, userId) => axiosInstance.post(`/ideas/${id}/access-requests/${userId}/approve`),
+    denyAccess: (id, userId) => axiosInstance.post(`/ideas/${id}/access-requests/${userId}/deny`),
   },
 
   // Investor endpoints

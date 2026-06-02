@@ -12,6 +12,11 @@ import {
   Lightbulb,
   Target,
   DollarSign,
+  Github,
+  Link as LinkIcon,
+  ShieldCheck,
+  Lock,
+  EyeOff,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useMutation } from "react-query";
@@ -248,6 +253,8 @@ const CreateIdeaPage = () => {
     watch,
     setValue,
   } = useForm();
+  
+  const isStealthMode = watch("stealthMode");
 
   const categories = [
     "technology",
@@ -605,6 +612,128 @@ const CreateIdeaPage = () => {
                 <p className="text-sm text-gray-500 mt-1">
                   Add up to 10 tags to help investors find your idea
                 </p>
+              </div>
+
+              {/* Links Section */}
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                  <LinkIcon className="w-5 h-5 mr-2 text-primary-600" />
+                  Project Links (Optional)
+                </h2>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <Input
+                      label="GitHub Repository URL"
+                      placeholder="https://github.com/username/repo"
+                      error={errors.githubRepoUrl?.message}
+                      {...register("githubRepoUrl", {
+                        pattern: {
+                          value: /^https?:\/\/(www\.)?github\.com\/[\w-]+\/[\w.-]+$/,
+                          message: "Please enter a valid GitHub repository URL"
+                        }
+                      })}
+                    />
+                    <p className="text-xs text-gray-500 mt-1 flex items-center mt-1">
+                      <Github className="w-3 h-3 mr-1" /> Public repos only. We'll automatically fetch stars and language.
+                    </p>
+                  </div>
+
+                  <div>
+                    <Input
+                      label="Live Demo URL"
+                      placeholder="https://my-awesome-project.com"
+                      error={errors.liveDemoUrl?.message}
+                      {...register("liveDemoUrl", {
+                        pattern: {
+                          value: /^https?:\/\/.+/,
+                          message: "Please enter a valid URL (including http/https)"
+                        }
+                      })}
+                    />
+                    <p className="text-xs text-gray-500 mt-1 mt-1">
+                      Link to your deployed prototype, MVP, or landing page.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Visibility & Security */}
+              <div>
+                <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
+                  <ShieldCheck className="w-5 h-5 mr-2 text-primary-600" />
+                  Visibility & Security
+                </h2>
+                
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-4">
+                  <label className="flex items-start space-x-3 cursor-pointer">
+                    <div className="flex items-center h-6">
+                      <input
+                        type="checkbox"
+                        {...register("investorOnly")}
+                        className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center">
+                        <span className="font-medium text-gray-900">Investor-Only Visibility</span>
+                        <Lock className="w-4 h-4 ml-2 text-gray-500" />
+                      </div>
+                      <p className="text-sm text-gray-500 mt-1">
+                        Hide this idea from other innovators. It will only be visible to registered investors on the platform. Recommended to prevent competitor copying.
+                      </p>
+                    </div>
+                  </label>
+                  
+                  <div className="border-t border-gray-200 pt-4">
+                    <label className="flex items-start space-x-3 cursor-pointer">
+                      <div className="flex items-center h-6">
+                        <input
+                          type="checkbox"
+                          {...register("stealthMode")}
+                          className="w-4 h-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center">
+                          <span className="font-medium text-gray-900">Stealth Mode (Maximum Security)</span>
+                          <EyeOff className="w-4 h-4 ml-2 text-gray-500" />
+                        </div>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Completely hide your idea's details. Investors must explicitly request access, and you must approve them manually.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                  
+                  {isStealthMode && (
+                    <div className="pt-4 pl-7">
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Confidential Teaser
+                      </label>
+                      <textarea
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        rows={3}
+                        placeholder="e.g. A revolutionary AI healthcare app for remote patient monitoring."
+                        {...register("stealthTeaser", {
+                          required: isStealthMode ? "Stealth Teaser is required" : false,
+                          maxLength: {
+                            value: 150,
+                            message: "Teaser must be less than 150 characters",
+                          },
+                        })}
+                      />
+                      {errors.stealthTeaser && (
+                        <p className="text-sm text-red-600 mt-1">
+                          {errors.stealthTeaser.message}
+                        </p>
+                      )}
+                      <p className="text-xs text-gray-500 mt-1">
+                        {watch("stealthTeaser")?.length || 0}/150 characters. This is the ONLY thing public users will see.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* File Upload */}

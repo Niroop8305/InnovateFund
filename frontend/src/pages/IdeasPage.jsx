@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Clock,
   Star,
+  Lock,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery } from "react-query";
@@ -144,7 +145,8 @@ const IdeasPage = () => {
       {/* Content */}
       <div className="p-6">
         <div className="flex items-start justify-between mb-3">
-          <h3 className="font-semibold text-gray-900 text-lg line-clamp-2 flex-1">
+          <h3 className="font-semibold text-gray-900 text-lg line-clamp-2 flex-1 flex items-center">
+            {idea.stealthMode && idea._isRedacted && <Lock className="w-4 h-4 mr-2 text-gray-500" />}
             {idea.title}
           </h3>
         </div>

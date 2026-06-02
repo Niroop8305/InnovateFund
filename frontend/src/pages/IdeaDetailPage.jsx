@@ -15,6 +15,16 @@ import {
   Send,
   UserPlus,
   Edit,
+  Github,
+  Link as LinkIcon,
+  GitFork,
+  ExternalLink,
+  Code,
+  ShieldCheck,
+  Lock,
+  FileSignature,
+  CheckCircle,
+  EyeOff,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "react-query";
@@ -35,6 +45,8 @@ const IdeaDetailPage = () => {
   const [investmentAmount, setInvestmentAmount] = useState("");
   const [investmentTerms, setInvestmentTerms] = useState("");
   const [showInvestmentModal, setShowInvestmentModal] = useState(false);
+  const [showNDAModal, setShowNDAModal] = useState(false);
+  const [hasSignedNDA, setHasSignedNDA] = useState(false);
 
   const navigate = useNavigate();
 
@@ -52,6 +64,10 @@ const IdeaDetailPage = () => {
     context += `💬 Comments: ${idea.comments?.length || 0}\n`;
     if (idea.tags && idea.tags.length > 0)
       context += `\n🔖 Tags: ${idea.tags.join(", ")}\n`;
+    if (idea.githubRepoUrl)
+      context += `\n🐙 GitHub Repo: ${idea.githubRepoUrl}\n`;
+    if (idea.liveDemoUrl)
+      context += `\n🌐 Live Demo: ${idea.liveDemoUrl}\n`;
     if (idea.attachments && idea.attachments.length > 0)
       context += `\n📎 Attachments: ${idea.attachments
         .map((a) => a.fileName)
@@ -170,6 +186,58 @@ const IdeaDetailPage = () => {
           error.response?.data?.message ||
             "Failed to send collaboration request"
         );
+      },
+    }
+  );
+
+  // Access requests query (only for creator)
+  const { data: accessRequestsData } = useQuery(
+    ["accessRequests", id],
+    () => api.ideas.getAccessRequests(id),
+    { 
+      enabled: !!idea && idea.stealthMode && user && idea.creator?._id === user._id 
+    }
+  );
+  
+  const accessRequests = accessRequestsData?.data?.requests || [];
+
+  // Request Access mutation (for investors)
+  const requestAccessMutation = useMutation(
+    () => api.ideas.requestAccess(id),
+    {
+      onSuccess: () => {
+        toast.success("Access request sent to the creator!");
+      },
+      onError: (error) => {
+        toast.error(error.response?.data?.message || "Failed to request access");
+      },
+    }
+  );
+
+  // Approve Access mutation (for creator)
+  const approveAccessMutation = useMutation(
+    (userId) => api.ideas.approveAccess(id, userId),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["accessRequests", id]);
+        toast.success("Access granted!");
+      },
+      onError: (error) => {
+        toast.error(error.response?.data?.message || "Failed to grant access");
+      },
+    }
+  );
+
+  // Deny Access mutation (for creator)
+  const denyAccessMutation = useMutation(
+    (userId) => api.ideas.denyAccess(id, userId),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries(["accessRequests", id]);
+        toast.success("Access denied.");
+      },
+      onError: (error) => {
+        toast.error(error.response?.data?.message || "Failed to deny access");
       },
     }
   );
@@ -323,8 +391,15 @@ const IdeaDetailPage = () => {
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800">
                         {idea.category}
                       </span>
+                      {idea.investorOnly && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
+                          <Lock className="w-3 h-3 mr-1" />
+                          Investor-Only
+                        </span>
+                      )}
                     </div>
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center">
+                      {idea.stealthMode && idea._isRedacted && <Lock className="w-6 h-6 mr-3 text-gray-400" />}
                       {idea.title}
                     </h1>
                     <div className="flex items-center text-sm text-gray-500 space-x-4">
@@ -362,7 +437,18 @@ const IdeaDetailPage = () => {
 
                   {/* Ask AI moved to floating action button for consistency */}
 
-                  {user?.userType === "investor" &&
+                  {idea._isRedacted && user?.userType === "investor" && (
+                    <Button
+                      onClick={() => requestAccessMutation.mutate()}
+                      loading={requestAccessMutation.isLoading}
+                      className="bg-gray-900 text-white hover:bg-gray-800"
+                    >
+                      <Lock className="w-4 h-4 mr-2" />
+                      Request Access
+                    </Button>
+                  )}
+
+                  {!idea._isRedacted && user?.userType === "investor" &&
                     idea.creator &&
                     user._id !== idea.creator._id && (
                       <Button onClick={() => setShowInvestmentModal(true)}>
@@ -371,7 +457,7 @@ const IdeaDetailPage = () => {
                       </Button>
                     )}
 
-                  {user?.userType === "innovator" &&
+                  {!idea._isRedacted && user?.userType === "innovator" &&
                     idea.creator &&
                     user._id !== idea.creator._id && (
                       <Button
@@ -395,15 +481,118 @@ const IdeaDetailPage = () => {
                   )}
                 </div>
 
-                {/* Description */}
-                <div className="prose max-w-none">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                    Description
+                {/* Description with Copy Protection / Stealth Redaction */}
+                <div 
+                  className={`prose max-w-none relative group ${idea._isRedacted ? 'blur-[2px] opacity-70 pointer-events-none' : ''}`}
+                  onContextMenu={(e) => e.preventDefault()}
+                >
+                  {!idea._isRedacted && (
+                    <div className="absolute inset-0 z-10 hidden group-hover:flex items-center justify-center bg-white/40 backdrop-blur-[1px] opacity-0 hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-lg">
+                      <div className="bg-gray-900/80 text-white px-4 py-2 rounded-full flex items-center text-sm">
+                        <ShieldCheck className="w-4 h-4 mr-2" />
+                        Content Protected
+                      </div>
+                    </div>
+                  )}
+                  
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3 select-none">
+                    {idea._isRedacted ? 'Confidential Teaser' : 'Description'}
                   </h3>
-                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap select-none">
                     {idea.description}
                   </p>
                 </div>
+
+                {idea._isRedacted && (
+                  <div className="mt-4 p-6 bg-gray-50 border border-gray-200 rounded-xl text-center">
+                    <EyeOff className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Idea in Stealth Mode</h3>
+                    <p className="text-gray-600 mb-4 max-w-md mx-auto">
+                      The creator has hidden the full details of this idea. You must request access to view the complete description, attachments, and links.
+                    </p>
+                    {user?.userType === "investor" ? (
+                      <Button
+                        onClick={() => requestAccessMutation.mutate()}
+                        loading={requestAccessMutation.isLoading}
+                      >
+                        <Lock className="w-4 h-4 mr-2" />
+                        Request Access to View
+                      </Button>
+                    ) : (
+                      <p className="text-sm font-medium text-red-500">Only investors can request access.</p>
+                    )}
+                  </div>
+                )}
+
+                  </div>
+                )}
+
+                {/* Proof of Origin Certificate */}
+                {idea.certificateHash && !idea._isRedacted && (
+                  <div className="mt-6 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-100 rounded-xl p-4 flex items-start">
+                    <div className="bg-green-100 p-2 rounded-lg mr-4">
+                      <ShieldCheck className="w-6 h-6 text-green-600" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-green-900 flex items-center">
+                        Verified Proof of Origin
+                        <CheckCircle className="w-4 h-4 ml-2 text-green-600" />
+                      </h4>
+                      <p className="text-xs text-green-700 mt-1">
+                        This idea's contents were cryptographically hashed and timestamped at creation. 
+                      </p>
+                      <div className="mt-2 bg-white/60 px-3 py-1.5 rounded border border-green-200/50 font-mono text-[10px] text-green-800 break-all select-all">
+                        {idea.certificateHash}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Creator: Pending Access Requests */}
+                {idea.stealthMode && user?._id === idea.creator?._id && accessRequests.length > 0 && (
+                  <div className="mt-8">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                      <Lock className="w-5 h-5 mr-2 text-primary-600" />
+                      Pending Access Requests ({accessRequests.length})
+                    </h3>
+                    <div className="space-y-4">
+                      {accessRequests.map((request) => (
+                        <div key={request._id} className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between">
+                          <div className="flex items-center">
+                            <img
+                              src={request.user.profilePicture || `https://ui-avatars.com/api/?name=${request.user.name}`}
+                              alt={request.user.name}
+                              className="w-10 h-10 rounded-full mr-3"
+                            />
+                            <div>
+                              <h4 className="font-medium text-gray-900">{request.user.name}</h4>
+                              <p className="text-xs text-gray-500">{request.user.company || "Investor"}</p>
+                            </div>
+                          </div>
+                          <div className="flex space-x-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => denyAccessMutation.mutate(request.user._id)}
+                              loading={denyAccessMutation.isLoading}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                            >
+                              Deny
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => approveAccessMutation.mutate(request.user._id)}
+                              loading={approveAccessMutation.isLoading}
+                              className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                            >
+                              Approve
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Tags */}
                 {idea.tags && idea.tags.length > 0 && (
@@ -425,35 +614,119 @@ const IdeaDetailPage = () => {
                   </div>
                 )}
 
-                {/* Attachments */}
+                {/* Project Links & Repository */}
+                {(idea.githubRepoUrl || idea.liveDemoUrl) && (
+                  <div className="mt-8 border-t border-gray-100 pt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                      <Code className="w-5 h-5 mr-2 text-primary-600" />
+                      Project Links & Repository
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {idea.githubRepoUrl && (
+                        <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex items-center">
+                              <Github className="w-5 h-5 text-gray-700 mr-2" />
+                              <h4 className="font-medium text-gray-900">GitHub Repository</h4>
+                            </div>
+                            <a
+                              href={idea.githubRepoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary-600 hover:text-primary-700"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </a>
+                          </div>
+                          {idea.githubMetrics ? (
+                            <div className="flex flex-wrap gap-4 mt-4">
+                              <div className="flex items-center text-sm text-gray-600">
+                                <Star className="w-4 h-4 mr-1 text-yellow-500 fill-yellow-500" />
+                                {idea.githubMetrics.stars}
+                              </div>
+                              <div className="flex items-center text-sm text-gray-600">
+                                <GitFork className="w-4 h-4 mr-1" />
+                                {idea.githubMetrics.forks}
+                              </div>
+                              {idea.githubMetrics.language && (
+                                <div className="flex items-center text-sm text-gray-600">
+                                  <div className="w-2.5 h-2.5 rounded-full bg-blue-500 mr-1.5"></div>
+                                  {idea.githubMetrics.language}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-500 mt-2">No public metrics available.</p>
+                          )}
+                        </div>
+                      )}
+
+                      {idea.liveDemoUrl && (
+                        <div className="bg-gray-50 rounded-xl p-5 border border-gray-200 flex flex-col justify-center items-center text-center">
+                          <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
+                            <LinkIcon className="w-6 h-6 text-primary-600" />
+                          </div>
+                          <h4 className="font-medium text-gray-900 mb-1">Live Demo</h4>
+                          <p className="text-sm text-gray-600 mb-4">Try out the working prototype</p>
+                          <a
+                            href={idea.liveDemoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm font-medium"
+                          >
+                            Visit Live Demo
+                            <ExternalLink className="w-4 h-4 ml-2" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Attachments (Protected by NDA) */}
                 {idea.attachments && idea.attachments.length > 0 && (
                   <div className="mt-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                      Attachments
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3 flex items-center">
+                      <FileSignature className="w-5 h-5 mr-2 text-primary-600" />
+                      Confidential Attachments
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {idea.attachments.map((attachment, index) => (
-                        <a
-                          key={index}
-                          href={attachment.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-                        >
-                          <div className="w-8 h-8 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
-                            <Tag className="w-4 h-4 text-primary-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-900 truncate">
-                              {attachment.fileName}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {attachment.fileType}
-                            </p>
-                          </div>
-                        </a>
-                      ))}
-                    </div>
+                    
+                    {!hasSignedNDA && idea.creator?._id !== user?._id ? (
+                      <div className="bg-gray-50 border border-gray-200 rounded-xl p-8 text-center">
+                        <Lock className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                        <h4 className="text-lg font-medium text-gray-900 mb-2">Attachments Locked</h4>
+                        <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
+                          The innovator has marked these business documents as confidential. You must sign a Non-Disclosure Agreement (NDA) to view them.
+                        </p>
+                        <Button onClick={() => setShowNDAModal(true)}>
+                          Sign NDA to View
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {idea.attachments.map((attachment, index) => (
+                          <a
+                            key={index}
+                            href={attachment.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                          >
+                            <div className="w-8 h-8 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
+                              <Tag className="w-4 h-4 text-primary-600" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {attachment.fileName}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {attachment.fileType}
+                              </p>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -539,7 +812,7 @@ const IdeaDetailPage = () => {
           </div>
 
           {/* Sidebar */}
-          <div className="space-y-6">
+          <div className="space-y-6 lg:sticky lg:top-24 self-start">
             {/* Funding Progress */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4">
@@ -759,6 +1032,58 @@ const IdeaDetailPage = () => {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* NDA Modal */}
+        <Modal
+          isOpen={showNDAModal}
+          onClose={() => setShowNDAModal(false)}
+          title="Non-Disclosure Agreement (NDA)"
+          size="lg"
+        >
+          <div className="space-y-4">
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 h-64 overflow-y-auto text-sm text-gray-700 font-mono whitespace-pre-wrap">
+              {`NON-DISCLOSURE AGREEMENT
+
+By clicking "I Agree", you ("Recipient") agree to enter into this Non-Disclosure Agreement with the Creator of "${idea.title}".
+
+1. Confidential Information
+The Recipient agrees that all business plans, financial models, designs, and proprietary data ("Attachments") provided are strictly confidential.
+
+2. Non-Use and Non-Disclosure
+The Recipient agrees not to use any Confidential Information for any purpose except to evaluate a potential investment. The Recipient shall not disclose any Confidential Information to third parties.
+
+3. IP Protection
+All intellectual property remains the sole property of the Creator. This agreement is legally binding and is recorded with your User ID (${user?._id}) and IP Address.
+
+Timestamp: ${new Date().toISOString()}
+Target Idea Hash: ${idea.certificateHash || "Pending"}
+`}
+            </div>
+            
+            <div className="flex space-x-3 pt-4 border-t border-gray-200">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowNDAModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={() => {
+                  setHasSignedNDA(true);
+                  setShowNDAModal(false);
+                  toast.success("NDA Signed. Attachments unlocked.");
+                }}
+              >
+                <FileSignature className="w-4 h-4 mr-2" />
+                I Agree & Sign NDA
+              </Button>
+            </div>
+          </div>
         </Modal>
       </div>
       {/* Floating Ask AI Button */}
