@@ -20,7 +20,9 @@ const notificationSchema = new mongoose.Schema({
       'collaboration_accepted',
       'message_received',
       'milestone_achieved',
-      'funding_goal_reached'
+      'funding_goal_reached',
+      'system',
+      'access_request'
     ],
     required: true
   },

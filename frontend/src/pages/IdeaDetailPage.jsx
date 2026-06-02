@@ -524,29 +524,6 @@ const IdeaDetailPage = () => {
                   </div>
                 )}
 
-                  </div>
-                )}
-
-                {/* Proof of Origin Certificate */}
-                {idea.certificateHash && !idea._isRedacted && (
-                  <div className="mt-6 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-100 rounded-xl p-4 flex items-start">
-                    <div className="bg-green-100 p-2 rounded-lg mr-4">
-                      <ShieldCheck className="w-6 h-6 text-green-600" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold text-green-900 flex items-center">
-                        Verified Proof of Origin
-                        <CheckCircle className="w-4 h-4 ml-2 text-green-600" />
-                      </h4>
-                      <p className="text-xs text-green-700 mt-1">
-                        This idea's contents were cryptographically hashed and timestamped at creation. 
-                      </p>
-                      <div className="mt-2 bg-white/60 px-3 py-1.5 rounded border border-green-200/50 font-mono text-[10px] text-green-800 break-all select-all">
-                        {idea.certificateHash}
-                      </div>
-                    </div>
-                  </div>
-                )}
 
                 {/* Creator: Pending Access Requests */}
                 {idea.stealthMode && user?._id === idea.creator?._id && accessRequests.length > 0 && (

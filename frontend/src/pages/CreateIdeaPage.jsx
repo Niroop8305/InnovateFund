@@ -54,8 +54,18 @@ const CreateIdeaPage = () => {
   const [aiInput, setAIInput] = useState("");
 
   // System prompt to encourage structured responses for auto-fill
-  const aiSystemPrompt =
-    "You are an assistant helping users draft startup ideas. When the user describes an idea, reply with a short helpful message AND include a JSON object with keys: title, description, category, stage, fundingGoal, tags (array of strings). Put ONLY the JSON object on its own line, no backticks.";
+  const aiSystemPrompt = `You are an expert startup advisor helping innovators draft their ideas for a crowdfunding platform.
+When the user describes an idea, respond with a highly structured, descriptive analysis. Provide feedback and explicitly suggest a Title, Detailed Description, Category, Stage, Funding Goal, and Tags.
+Additionally, you MUST include a JSON object enclosed in a \`\`\`json code block at the very end of your response with the following keys:
+{
+  "title": "string",
+  "description": "string",
+  "category": "string",
+  "stage": "string",
+  "fundingGoal": number,
+  "tags": ["string", "string"]
+}
+The UI will parse this JSON to auto-fill the form, so ensure it perfectly maps to the suggested details.`;
 
   // Helper: try to parse a JSON object from AI text
   const parseIdeaFromAIText = (text) => {
@@ -195,15 +205,18 @@ const CreateIdeaPage = () => {
   // AI chat mutation
   const aiChatMutation = useAIMutation((data) => apiAI.ai.chatSync(data), {
     onSuccess: (response) => {
-      const parsed = parseIdeaFromAIText(response.data.response);
+      const rawResponse = response.data.response;
+      const parsed = parseIdeaFromAIText(rawResponse);
+      const cleanContent = rawResponse.replace(/```(?:json)?\s*[\s\S]*?\s*```/ig, "").trim();
+      
       setAIMessages((prev) => [
         ...prev,
         {
           id: Date.now(),
-          content: response.data.response,
+          content: cleanContent || "I have generated some suggestions for you. Click below to apply them!",
           sender: "ai",
           timestamp: new Date(),
-          parsedIdea: parsed || null,
+          parsedIdea: parsed,
         },
       ]);
     },
@@ -850,7 +863,7 @@ const CreateIdeaPage = () => {
                   }`}
                 >
                   <div
-                    className={`px-4 py-2 rounded-2xl max-w-xs text-sm shadow-sm ${
+                    className={`px-4 py-2 rounded-2xl max-w-xs text-sm shadow-sm whitespace-pre-wrap ${
                       msg.sender === "user"
                         ? "bg-primary-600 text-white"
                         : "bg-gray-100 text-gray-800"

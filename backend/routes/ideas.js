@@ -8,6 +8,7 @@ import { requireRole, optionalAuth } from "../middleware/auth.js";
 import { validateRequest, schemas } from "../middleware/validation.js";
 import { uploadFileToFirebase, generateImpactScore, deleteFileFromFirebase, fetchGitHubMetrics } from "../utils/helpers.js";
 import { sendNotification } from "../controllers/notificationController.js";
+import { sendEmail } from "../utils/emailService.js";
 
 const router = express.Router();
 const upload = multer({
@@ -555,12 +556,28 @@ router.post("/:id/request-access", requireRole(["investor"]), async (req, res) =
     await sendNotification({
       recipient: idea.creator,
       sender: req.user._id,
-      type: "system",
+      type: "access_request",
       title: "Access Request",
       message: `${req.user.name} has requested access to view your confidential idea "${idea.title}".`,
       relatedItem: { itemType: "idea", itemId: idea._id },
       actionUrl: `/ideas/${idea._id}`,
     });
+
+    const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+    await idea.populate("creator");
+    if (idea.creator && idea.creator.email) {
+      await sendEmail({
+        to: idea.creator.email,
+        subject: `Access Request: ${idea.title}`,
+        template: "notification",
+        data: {
+          recipientName: idea.creator.name,
+          title: "New Access Request",
+          message: `${req.user.name} has requested access to view your confidential idea "${idea.title}".`,
+          actionUrl: `${FRONTEND_URL}/ideas/${idea._id}`,
+        }
+      });
+    }
 
     res.json({ message: "Access request sent successfully." });
   } catch (error) {
@@ -614,7 +631,7 @@ router.post("/:id/access-requests/:userId/:action", requireRole(["innovator", "i
       await idea.save();
     }
 
-    // Notify user
+    // Notify user via in-app notification
     await sendNotification({
       recipient: userId,
       sender: req.user._id,
@@ -624,6 +641,22 @@ router.post("/:id/access-requests/:userId/:action", requireRole(["innovator", "i
       relatedItem: { itemType: "idea", itemId: idea._id },
       actionUrl: `/ideas/${idea._id}`,
     });
+
+    const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+    const investor = await User.findById(userId);
+    if (investor && investor.email) {
+      await sendEmail({
+        to: investor.email,
+        subject: `Access Request ${action === "approve" ? "Granted" : "Denied"}`,
+        template: "notification",
+        data: {
+          recipientName: investor.name,
+          title: `Access ${action === "approve" ? "Granted" : "Denied"}`,
+          message: `Your request to view the confidential idea "${idea.title}" has been ${action}d.`,
+          actionUrl: `${FRONTEND_URL}/ideas/${idea._id}`,
+        }
+      });
+    }
 
     res.json({ message: `Access request ${action}d.` });
   } catch (error) {
