@@ -12,6 +12,13 @@ import {
   Copy,
   Check,
   Zap,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Paperclip,
+  X,
+  FileText,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useMutation } from "react-query";
@@ -29,8 +36,16 @@ const AIAssistantPage = () => {
   const [ideaContext, setIdeaContext] = useState(null);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState(null);
+  const [attachedFile, setAttachedFile] = useState(null);
+  const [fileContent, setFileContent] = useState("");
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const synthRef = useRef(window.speechSynthesis);
 
   const contexts = [
     {
@@ -94,6 +109,152 @@ const AIAssistantPage = () => {
     }
   }, [user, location.state]);
 
+  // Setup Speech Recognition
+  useEffect(() => {
+    if ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) {
+      const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = true;
+      recognitionRef.current.interimResults = true;
+
+      recognitionRef.current.onresult = (event) => {
+        let finalTranscript = "";
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          }
+        }
+        if (finalTranscript) {
+          setInputMessage(
+            (prev) => prev + (prev && !prev.endsWith(" ") ? " " : "") + finalTranscript
+          );
+        }
+      };
+
+      recognitionRef.current.onerror = (event) => {
+        console.error("Speech recognition error", event.error);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+
+    return () => {
+      if (synthRef.current) {
+        synthRef.current.cancel();
+      }
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
+  const toggleListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+    } else {
+      try {
+        recognitionRef.current?.start();
+        setIsListening(true);
+      } catch (e) {
+        console.error("Error starting speech recognition", e);
+      }
+    }
+  };
+
+  const toggleSpeak = (messageId, content) => {
+    if (speakingMessageId === messageId) {
+      synthRef.current.cancel();
+      setSpeakingMessageId(null);
+    } else {
+      synthRef.current.cancel();
+      // Remove markdown characters for cleaner reading
+      const plainText = content.replace(/[#*`_]/g, "");
+      const utterance = new SpeechSynthesisUtterance(plainText);
+      utterance.onend = () => setSpeakingMessageId(null);
+      utterance.onerror = () => setSpeakingMessageId(null);
+      setSpeakingMessageId(messageId);
+      synthRef.current.speak(utterance);
+    }
+  };
+
+  const processFile = (file) => {
+    if (!file) return;
+
+    // Check if file is an accepted type (text-based)
+    const validTypes = [
+      "text/",
+      "application/json",
+      "application/javascript",
+      "application/x-javascript",
+    ];
+    const isTextBased =
+      validTypes.some((type) => file.type.startsWith(type)) ||
+      file.name.match(/\.(md|txt|json|csv|js|jsx|ts|tsx|html|css)$/i);
+
+    if (!isTextBased) {
+      toast.error("Please drop a valid text-based file (.txt, .md, .csv, etc)");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      // 2MB limit
+      toast.error("File size must be less than 2MB");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setFileContent(e.target.result);
+      setAttachedFile(file);
+    };
+    reader.onerror = () => {
+      toast.error("Error reading file");
+    };
+    reader.readAsText(file);
+  };
+
+  const handleFileUpload = (e) => {
+    processFile(e.target.files[0]);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    // Only set dragging to false if we are leaving the main container
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      if (e.dataTransfer.files.length > 1) {
+        toast.error("Please drop only one file at a time");
+      }
+      processFile(e.dataTransfer.files[0]);
+    }
+  };
+
+
+
+  const removeFile = () => {
+    setAttachedFile(null);
+    setFileContent("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!inputMessage.trim() || isTyping) return;
@@ -109,6 +270,8 @@ const AIAssistantPage = () => {
     const userMessage = {
       id: Date.now(),
       content: inputMessage.trim(),
+      attachedFileName: attachedFile ? attachedFile.name : null,
+      attachedFileContent: attachedFile ? fileContent : null,
       sender: "user",
       timestamp: new Date(),
     };
@@ -128,11 +291,14 @@ const AIAssistantPage = () => {
         .filter((msg) => msg.sender === "user" || msg.sender === "ai")
         .map((msg) => ({
           role: msg.sender === "user" ? "user" : "assistant",
-          content: msg.content,
+          content: msg.attachedFileContent 
+            ? `${msg.content}\n\n[Attached File: ${msg.attachedFileName}]\n${msg.attachedFileContent}`
+            : msg.content,
         }))
     );
     
     setInputMessage("");
+    removeFile();
     setIsTyping(true);
 
     // Add empty AI message placeholder
@@ -276,7 +442,30 @@ const AIAssistantPage = () => {
         ];
 
   return (
-    <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-purple-50/30 to-blue-50/30 dark:from-slate-950 dark:via-purple-950/30 dark:to-blue-950/30">
+    <div 
+      className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-purple-50/30 to-blue-50/30 dark:from-slate-950 dark:via-purple-950/30 dark:to-blue-950/30 relative"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Drag & Drop Overlay */}
+      <AnimatePresence>
+        {isDragging && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-50 bg-primary-500/20 dark:bg-primary-500/10 backdrop-blur-sm border-4 border-dashed border-primary-500 flex items-center justify-center"
+          >
+            <div className="bg-white dark:bg-slate-800 rounded-2xl p-8 shadow-2xl flex flex-col items-center">
+              <FileText className="w-16 h-16 text-primary-500 mb-4 animate-bounce" />
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-slate-100">Drop your file here</h2>
+              <p className="text-gray-500 dark:text-slate-400 mt-2">We support .txt, .md, .csv, and code files</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="h-full flex flex-col pt-16">
         {/* Header with Glassmorphism */}
         <motion.div
@@ -420,7 +609,7 @@ const AIAssistantPage = () => {
                         }`}
                       >
                         <div
-                          className={`relative px-5 py-3 rounded-2xl backdrop-blur-sm shadow-lg ${
+                          className={`group relative px-5 py-3 rounded-2xl backdrop-blur-sm shadow-lg ${
                             message.sender === "user"
                               ? "bg-gradient-to-br from-primary-600 to-primary-700 text-white rounded-tr-sm"
                               : message.isError
@@ -443,6 +632,14 @@ const AIAssistantPage = () => {
                             <p className="text-sm leading-relaxed whitespace-pre-wrap m-0">
                               {message.content}
                             </p>
+                            {message.attachedFileName && (
+                              <div className="mt-3 flex items-center space-x-2 bg-black/10 dark:bg-white/10 rounded-lg px-3 py-2 w-fit">
+                                <FileText className="w-4 h-4" />
+                                <span className="text-xs font-medium">
+                                  {message.attachedFileName}
+                                </span>
+                              </div>
+                            )}
                           </div>
 
                           {/* Suggested Prompts */}
@@ -488,26 +685,44 @@ const AIAssistantPage = () => {
                               </motion.div>
                             )}
 
-                          {/* Copy Button for AI messages */}
+                          {/* Actions for AI messages */}
                           {message.sender === "ai" &&
                             !message.isWelcome &&
                             !message.isContextChange && (
-                              <motion.button
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                whileHover={{ scale: 1.1 }}
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() =>
-                                  copyToClipboard(message.content, message.id)
-                                }
-                                className="absolute -top-2 -right-2 p-1.5 bg-white dark:bg-slate-700 rounded-lg shadow-md border border-gray-200 dark:border-slate-600 opacity-0 group-hover:opacity-100 transition-opacity"
-                              >
-                                {copiedMessageId === message.id ? (
-                                  <Check className="w-3 h-3 text-green-600 dark:text-green-400" />
-                                ) : (
-                                  <Copy className="w-3 h-3 text-gray-600 dark:text-slate-400" />
-                                )}
-                              </motion.button>
+                              <div className="absolute -top-3 -right-2 flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <motion.button
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  whileHover={{ scale: 1.1 }}
+                                  whileTap={{ scale: 0.9 }}
+                                  onClick={() => toggleSpeak(message.id, message.content)}
+                                  className="p-1.5 bg-white dark:bg-slate-700 rounded-lg shadow-md border border-gray-200 dark:border-slate-600"
+                                  title={speakingMessageId === message.id ? "Stop Reading" : "Read Aloud"}
+                                >
+                                  {speakingMessageId === message.id ? (
+                                    <VolumeX className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+                                  ) : (
+                                    <Volume2 className="w-3.5 h-3.5 text-gray-600 dark:text-slate-400" />
+                                  )}
+                                </motion.button>
+                                <motion.button
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  whileHover={{ scale: 1.1 }}
+                                  whileTap={{ scale: 0.9 }}
+                                  onClick={() =>
+                                    copyToClipboard(message.content, message.id)
+                                  }
+                                  className="p-1.5 bg-white dark:bg-slate-700 rounded-lg shadow-md border border-gray-200 dark:border-slate-600"
+                                  title="Copy Text"
+                                >
+                                  {copiedMessageId === message.id ? (
+                                    <Check className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5 text-gray-600 dark:text-slate-400" />
+                                  )}
+                                </motion.button>
+                              </div>
                             )}
                         </div>
 
@@ -635,7 +850,43 @@ const AIAssistantPage = () => {
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
             >
+              {/* File Preview */}
+              {attachedFile && (
+                <div className="absolute -top-12 left-0 right-0 px-2 flex justify-start">
+                  <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 shadow-md rounded-lg px-3 py-1.5 flex items-center space-x-2">
+                    <FileText className="w-4 h-4 text-primary-500" />
+                    <span className="text-sm font-medium text-gray-700 dark:text-slate-300 truncate max-w-xs">
+                      {attachedFile.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={removeFile}
+                      className="p-1 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+                    >
+                      <X className="w-3 h-3 text-gray-500" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="relative flex items-end gap-2 bg-white dark:bg-slate-800 rounded-full shadow-xl border border-gray-200 dark:border-slate-700 p-2 focus-within:ring-2 focus-within:ring-primary-500/50 focus-within:border-primary-500 transition-all duration-200">
+                {/* File Attachment Button */}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex-shrink-0 p-3 rounded-full text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-slate-700 transition-colors"
+                  title="Attach Text File"
+                >
+                  <Paperclip className="w-5 h-5" />
+                </button>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  accept=".txt,.md,.csv,.json,.js,.jsx,.ts,.tsx,.html,.css"
+                />
+
                 <div className="flex-1 max-h-32 overflow-y-auto">
                   <textarea
                     ref={inputRef}
@@ -657,6 +908,24 @@ const AIAssistantPage = () => {
                     style={{ minHeight: "44px" }}
                   />
                 </div>
+
+                {/* Voice Input Button */}
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  className={`flex-shrink-0 p-3 rounded-full transition-colors ${
+                    isListening
+                      ? "text-red-500 bg-red-50 animate-pulse dark:bg-red-900/30"
+                      : "text-gray-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-slate-700"
+                  }`}
+                  title={isListening ? "Stop Listening" : "Start Voice Input"}
+                >
+                  {isListening ? (
+                    <Mic className="w-5 h-5" />
+                  ) : (
+                    <MicOff className="w-5 h-5" />
+                  )}
+                </button>
 
                 <motion.button
                   type="submit"
