@@ -109,7 +109,7 @@ export const AuthProvider = ({ children }) => {
       })
 
       toast.success(`Welcome back, ${user.name}!`)
-      return { success: true }
+      return { success: true, user }
 
     } catch (error) {
       const message = error.response?.data?.message || 'Login failed'

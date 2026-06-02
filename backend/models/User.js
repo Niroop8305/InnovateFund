@@ -23,7 +23,7 @@ const userSchema = new mongoose.Schema(
     },
     userType: {
       type: String,
-      enum: ["innovator", "investor"],
+      enum: ["innovator", "investor", "admin"],
       required: true,
     },
     profilePicture: {

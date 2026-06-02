@@ -9,7 +9,7 @@ console.log("API Base URL:", API_BASE_URL, "Mode:", import.meta.env.MODE);
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
-  withCredentials: true, // Important for CORS with credentials
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -22,13 +22,13 @@ axiosInstance.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
+
     // Auto-remove Content-Type for FormData so browser can set boundary
     if (config.data instanceof FormData) {
-      delete config.headers['Content-Type'];
-      delete config.headers['content-type'];
+      delete config.headers["Content-Type"];
+      delete config.headers["content-type"];
     }
-    
+
     // Log for debugging in production
     if (import.meta.env.MODE === "production") {
       console.log("API Request:", {
@@ -40,7 +40,6 @@ axiosInstance.interceptors.request.use(
     return config;
   },
   (error) => {
-    // Log detailed error for debugging
     if (
       import.meta.env.MODE === "production" &&
       error.response?.status === 401
@@ -51,9 +50,8 @@ axiosInstance.interceptors.request.use(
         hasAuthHeader: !!error.config?.headers?.Authorization,
       });
     }
-
     return Promise.reject(error);
-  },
+  }
 );
 
 // Response interceptor
@@ -61,21 +59,18 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Only logout if it's an auth-related endpoint or explicit authentication failure
-      // Don't logout on AI timeouts or other transient errors
       const isAuthEndpoint = error.config?.url?.includes("/auth/");
       const isAuthError =
         error.response?.data?.message?.toLowerCase().includes("token") ||
         error.response?.data?.message?.toLowerCase().includes("unauthorized");
 
       if (isAuthEndpoint || isAuthError) {
-        // Token expired or invalid
         localStorage.removeItem("authToken");
         window.location.href = "/login";
       }
     }
     return Promise.reject(error);
-  },
+  }
 );
 
 // API service object
@@ -110,8 +105,7 @@ export const api = {
       return axiosInstance.post("/users/profile-picture", formData);
     },
     deleteProfilePicture: () => axiosInstance.delete("/users/profile-picture"),
-    changePassword: (data) =>
-      axiosInstance.post("/users/change-password", data),
+    changePassword: (data) => axiosInstance.post("/users/change-password", data),
     updateNotifications: (enabled) =>
       axiosInstance.put("/users/notifications", { enabled }),
     deleteAccount: () => axiosInstance.delete("/users/delete"),
@@ -131,15 +125,19 @@ export const api = {
     },
     editIdea: (id, data) => axiosInstance.put(`/ideas/${id}`, data),
     deleteIdea: (id) => axiosInstance.delete(`/ideas/${id}`),
-    deleteAttachment: (id, attachmentId) => axiosInstance.delete(`/ideas/${id}/attachments/${attachmentId}`),
+    deleteAttachment: (id, attachmentId) =>
+      axiosInstance.delete(`/ideas/${id}/attachments/${attachmentId}`),
     likeIdea: (id) => axiosInstance.post(`/ideas/${id}/like`),
     addComment: (id, data) => axiosInstance.post(`/ideas/${id}/comments`, data),
     requestCollaboration: (id) =>
       axiosInstance.post(`/ideas/${id}/collaborate`),
     requestAccess: (id) => axiosInstance.post(`/ideas/${id}/request-access`),
-    getAccessRequests: (id) => axiosInstance.get(`/ideas/${id}/access-requests`),
-    approveAccess: (id, userId) => axiosInstance.post(`/ideas/${id}/access-requests/${userId}/approve`),
-    denyAccess: (id, userId) => axiosInstance.post(`/ideas/${id}/access-requests/${userId}/deny`),
+    getAccessRequests: (id) =>
+      axiosInstance.get(`/ideas/${id}/access-requests`),
+    approveAccess: (id, userId) =>
+      axiosInstance.post(`/ideas/${id}/access-requests/${userId}/approve`),
+    denyAccess: (id, userId) =>
+      axiosInstance.post(`/ideas/${id}/access-requests/${userId}/deny`),
   },
 
   // Investor endpoints
@@ -171,7 +169,10 @@ export const api = {
     },
     markAsRead: (chatId) => axiosInstance.post(`/chat/${chatId}/read`),
     deleteChat: (chatId) => axiosInstance.delete(`/chat/${chatId}`),
-    deleteMessage: (chatId, messageId, type = 'me') => axiosInstance.delete(`/chat/${chatId}/messages/${messageId}?type=${type}`),
+    deleteMessage: (chatId, messageId, type = "me") =>
+      axiosInstance.delete(
+        `/chat/${chatId}/messages/${messageId}?type=${type}`
+      ),
   },
 
   // Notification endpoints
@@ -185,25 +186,42 @@ export const api = {
       axiosInstance.post("/notifications/fcm-token", { token }),
   },
 
-  // AI endpoints (with extended timeout for local Ollama)
+  // AI endpoints (with extended timeout)
   ai: {
-    chat: (data) => axiosInstance.post("/ai/chat", data, { timeout: 300000 }), // 5 minute timeout for local AI (Streaming)
-    chatSync: (data) => axiosInstance.post("/ai/chat-sync", data, { timeout: 300000 }), // Synchronous endpoint
+    chat: (data) => axiosInstance.post("/ai/chat", data, { timeout: 300000 }),
+    chatSync: (data) =>
+      axiosInstance.post("/ai/chat-sync", data, { timeout: 300000 }),
     getImpactScore: (data) =>
       axiosInstance.post("/ai/impact-score", data, { timeout: 300000 }),
+  },
+
+  // Admin endpoints
+  admin: {
+    getStats: () => axiosInstance.get("/admin/stats"),
+    getUsers: () => axiosInstance.get("/admin/users"),
+    deleteUser: (id) => axiosInstance.delete(`/admin/users/${id}`),
+    getIdeas: () => axiosInstance.get("/admin/ideas"),
+    deleteIdea: (id) => axiosInstance.delete(`/admin/ideas/${id}`),
+  },
+
+  // Support Ticket endpoints
+  tickets: {
+    create: (data) => axiosInstance.post("/tickets", data),
+    getMyTickets: () => axiosInstance.get("/tickets/my"),
+    getTicket: (id) => axiosInstance.get(`/tickets/${id}`),
+    // Admin
+    getAllTickets: (params) => axiosInstance.get("/tickets", { params }),
+    updateStatus: (id, data) => axiosInstance.patch(`/tickets/${id}/status`, data),
   },
 };
 
 // Utility functions for handling API responses
 export const handleApiError = (error) => {
   if (error.response) {
-    // Server responded with error
     return error.response.data.message || "An error occurred";
   } else if (error.request) {
-    // Network error
     return "Network error. Please check your connection.";
   } else {
-    // Other error
     return "An unexpected error occurred";
   }
 };

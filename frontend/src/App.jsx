@@ -20,6 +20,8 @@ const InvestorsPage = React.lazy(() => import("./pages/InvestorsPage"));
 const ChatPage = React.lazy(() => import("./pages/ChatPage"));
 const ProfilePage = React.lazy(() => import("./pages/ProfilePage"));
 const AIAssistantPage = React.lazy(() => import("./pages/AIAssistantPage"));
+const AdminDashboardPage = React.lazy(() => import("./pages/AdminDashboardPage"));
+const SupportPage = React.lazy(() => import("./pages/SupportPage"));
 
 const SettingsPage = React.lazy(() => import("./pages/SettingsPage"));
 const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
@@ -37,6 +39,24 @@ const ProtectedRoute = ({ children }) => {
   }
 
   return user ? children : <Navigate to="/login" />;
+};
+
+// Admin Route component
+const AdminRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/login" />;
+  if (user.userType !== "admin") return <Navigate to="/dashboard" />;
+  
+  return children;
 };
 
 // Public Route component (redirects to dashboard if already logged in)
@@ -167,6 +187,22 @@ function App() {
                 <ProtectedRoute>
                   <AIAssistantPage />
                 </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/support"
+              element={
+                <ProtectedRoute>
+                  <SupportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/dashboard"
+              element={
+                <AdminRoute>
+                  <AdminDashboardPage />
+                </AdminRoute>
               }
             />
             <Route

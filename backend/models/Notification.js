@@ -22,7 +22,8 @@ const notificationSchema = new mongoose.Schema({
       'milestone_achieved',
       'funding_goal_reached',
       'system',
-      'access_request'
+      'access_request',
+      'ticket_update'
     ],
     required: true
   },
@@ -39,7 +40,7 @@ const notificationSchema = new mongoose.Schema({
   relatedItem: {
     itemType: {
       type: String,
-      enum: ['idea', 'investment', 'chat', 'user']
+      enum: ['idea', 'investment', 'chat', 'user', 'ticket']
     },
     itemId: {
       type: mongoose.Schema.Types.ObjectId

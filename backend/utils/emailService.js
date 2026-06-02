@@ -124,6 +124,45 @@ const templates = {
       </div>
     </div>
   `,
+  ticketUpdate: (data) => `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px 10px 0 0;">
+        <h1 style="color: white; margin: 0; text-align: center;">InnovateFund Support</h1>
+      </div>
+      <div style="background: white; padding: 30px; border-radius: 0 0 10px 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+        <h2 style="color: #333; margin-bottom: 10px;">Hi ${data.recipientName},</h2>
+        <p style="color: #495057; line-height: 1.6;">Your support ticket has been updated.</p>
+
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
+          <p style="margin: 0 0 8px 0; color: #495057;"><strong>Ticket:</strong> ${data.ticketTitle}</p>
+          <p style="margin: 0; color: #495057;"><strong>New Status:</strong>
+            <span style="display: inline-block; padding: 2px 10px; border-radius: 12px; background: ${
+              data.status === 'resolved' ? '#d4edda' : data.status === 'in_progress' ? '#cce5ff' : '#fff3cd'
+            }; color: ${
+              data.status === 'resolved' ? '#155724' : data.status === 'in_progress' ? '#004085' : '#856404'
+            }; font-weight: 600; text-transform: capitalize;">${data.status.replace('_', ' ')}</span>
+          </p>
+        </div>
+
+        ${data.adminReply ? `
+        <div style="background: #e8f4fd; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #0ea5e9;">
+          <h3 style="color: #0369a1; margin-top: 0;">Reply from Support Team:</h3>
+          <p style="color: #495057; line-height: 1.6; margin: 0;">${data.adminReply}</p>
+        </div>
+        ` : ''}
+
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/support" style="background: #667eea; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block;">
+            View My Tickets
+          </a>
+        </div>
+
+        <div style="border-top: 1px solid #dee2e6; padding-top: 20px; margin-top: 20px; color: #6c757d; font-size: 14px;">
+          <p>This email was sent because you submitted a support ticket on InnovateFund. Please do not reply to this email.</p>
+        </div>
+      </div>
+    </div>
+  `,
 };
 
 export const sendEmail = async ({ to, subject, template, data }) => {

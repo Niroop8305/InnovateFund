@@ -37,7 +37,11 @@ const LoginPage = () => {
       const result = await login(data.email, data.password);
 
       if (result.success) {
-        navigate("/dashboard");
+        if (result.user && result.user.userType === "admin") {
+          navigate("/admin/dashboard");
+        } else {
+          navigate("/dashboard");
+        }
       } else {
         setError("root", { message: result.error });
       }
@@ -327,6 +331,30 @@ const LoginPage = () => {
                         fillTestCredentials("elena@example.com", "Password123!")
                       }
                       className="px-4 py-1.5 text-xs font-semibold bg-purple-500 hover:bg-purple-600 text-white rounded-md transition-colors shadow-lg"
+                    >
+                      Use
+                    </button>
+                  </div>
+
+                  {/* Admin Account */}
+                  <div className="flex items-center justify-between p-3 bg-black/20 rounded-lg border border-white/10">
+                    <div className="flex items-center gap-3 flex-1">
+                      <CheckCircle className="w-5 h-5 text-red-400" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-white">
+                          Platform Admin
+                        </p>
+                        <p className="text-xs text-white/70">
+                          admin@example.com / 123456
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        fillTestCredentials("admin@example.com", "123456")
+                      }
+                      className="px-4 py-1.5 text-xs font-semibold bg-red-500 hover:bg-red-600 text-white rounded-md transition-colors shadow-lg"
                     >
                       Use
                     </button>

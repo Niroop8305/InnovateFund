@@ -15,6 +15,8 @@ import {
   X,
   Settings,
   TrendingUp,
+  ShieldAlert,
+  LifeBuoy,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
@@ -31,13 +33,20 @@ const Navbar = () => {
   const unreadNotifications = notifications.filter((n) => !n.read).length;
   const { theme, toggleTheme } = useTheme();
 
-  const navigationItems = [
-    { name: "Dashboard", href: "/dashboard", icon: Home },
-    { name: "Ideas", href: "/ideas", icon: Lightbulb },
-    { name: "Investors", href: "/investors", icon: TrendingUp },
-    { name: "Chat", href: "/chat", icon: MessageSquare },
-    { name: "AI Assistant", href: "/ai-assistant", icon: Bot },
-  ];
+  const navigationItems = user?.userType === "admin"
+    ? [
+        { name: "Admin Panel", href: "/admin/dashboard", icon: ShieldAlert },
+        { name: "Ideas", href: "/ideas", icon: Lightbulb },
+        { name: "Chat", href: "/chat", icon: MessageSquare },
+      ]
+    : [
+        { name: "Dashboard", href: "/dashboard", icon: Home },
+        { name: "Ideas", href: "/ideas", icon: Lightbulb },
+        { name: "Investors", href: "/investors", icon: TrendingUp },
+        { name: "Chat", href: "/chat", icon: MessageSquare },
+        { name: "AI Assistant", href: "/ai-assistant", icon: Bot },
+        { name: "Support", href: "/support", icon: LifeBuoy },
+      ];
 
   const handleLogout = () => {
     logout();

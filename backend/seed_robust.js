@@ -98,9 +98,12 @@ const mockUsers = [
   // Investors (5)
   { name: "Elena Rodriguez", email: "elena@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Angel investor.", company: "Rodriguez Capital", investmentRange: { min: 10000, max: 250000 }, sectorsOfInterest: ["environment", "healthcare"] },
   { name: "Venture Partners LLC", email: "vp@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Institutional VC firm.", company: "Venture Partners", investmentRange: { min: 100000, max: 5000000 }, sectorsOfInterest: ["technology", "finance"] },
-  { name: "James Bond", email: "james@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Cybersecurity angel.", investmentRange: { min: 50000, max: 500000 }, sectorsOfInterest: ["technology"] },
-  { name: "Oprah Winfrey", email: "oprah@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Media and social impact investor.", investmentRange: { min: 1000000, max: 10000000 }, sectorsOfInterest: ["social", "education"] },
-  { name: "Mark Cuban", email: "mark@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Shark tank investor.", investmentRange: { min: 100000, max: 2000000 }, sectorsOfInterest: ["consumer", "technology"] }
+  { name: "Demo Investor", email: "demo.investor@example.com", password: "Investor123!", userType: "investor", isVerified: true, bio: "Testing account.", company: "Demo Corp", investmentRange: { min: 0, max: 1000000 }, sectorsOfInterest: ["technology"] },
+  { name: "Alice Blue", email: "alice@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Seed stage investor.", company: "Blue Seed", investmentRange: { min: 10000, max: 50000 }, sectorsOfInterest: ["social", "education"] },
+  { name: "Bob Green", email: "bob@example.com", password: "Password123!", userType: "investor", isVerified: true, bio: "Hardware focused VC.", company: "Green Hardware", investmentRange: { min: 50000, max: 200000 }, sectorsOfInterest: ["technology"] },
+  
+  // Admin (1)
+  { name: "Platform Admin", email: "admin@example.com", password: "123456", userType: "admin", isVerified: true, bio: "Platform Administrator.", company: "InnovateFund" }
 ];
 
 const mockIdeasData = [
@@ -252,14 +255,12 @@ async function seedDatabase() {
       // Delay slightly for ordering
       await new Promise(r => setTimeout(r, 500));
       
-      const lastMsg = await addMessageToFirestore(chat._id.toString(), {
+      await addMessageToFirestore(chat._id.toString(), {
         senderId: alex._id.toString(),
         content: "Hi Elena! Absolutely. I can walk you through the MVP this Thursday.",
         messageType: "text"
       });
 
-      chat.lastMessage = lastMsg._id;
-      await chat.save();
       console.log("Chat history generated.");
     } catch (chatErr) {
       console.log("Failed to seed chat history:", chatErr.message);
