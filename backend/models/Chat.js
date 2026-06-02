@@ -21,7 +21,11 @@ const chatSchema = new mongoose.Schema({
   lastActivity: {
     type: Date,
     default: Date.now
-  }
+  },
+  hiddenBy: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }]
 }, {
   timestamps: true
 });
@@ -72,7 +76,15 @@ const messageSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  editedAt: Date
+  editedAt: Date,
+  isDeleted: {
+    type: Boolean,
+    default: false
+  },
+  hiddenBy: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }]
 }, {
   timestamps: true
 });

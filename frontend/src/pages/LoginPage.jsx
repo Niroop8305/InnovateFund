@@ -293,14 +293,14 @@ const LoginPage = () => {
                           Innovator
                         </p>
                         <p className="text-xs text-white/70">
-                          innovator@test.com / Test123!
+                          alex.innovator@example.com / Innovator123!
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
-                        fillTestCredentials("innovator@test.com", "Test123!")
+                        fillTestCredentials("alex.innovator@example.com", "Innovator123!")
                       }
                       className="px-4 py-1.5 text-xs font-semibold bg-green-500 hover:bg-green-600 text-white rounded-md transition-colors shadow-lg"
                     >
@@ -314,17 +314,17 @@ const LoginPage = () => {
                       <Briefcase className="w-5 h-5 text-purple-300" />
                       <div className="flex-1">
                         <p className="text-sm font-medium text-white">
-                          Investor
+                          Angel Investor
                         </p>
                         <p className="text-xs text-white/70">
-                          investor@test.com / Test123!
+                          elena@example.com / Password123!
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
-                        fillTestCredentials("investor@test.com", "Test123!")
+                        fillTestCredentials("elena@example.com", "Password123!")
                       }
                       className="px-4 py-1.5 text-xs font-semibold bg-purple-500 hover:bg-purple-600 text-white rounded-md transition-colors shadow-lg"
                     >

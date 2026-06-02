@@ -14,6 +14,8 @@ import {
   X,
   FileText,
   Download,
+  Trash2,
+  CheckSquare,
 } from "lucide-react";
 import EmojiPicker from "emoji-picker-react";
 import { useAuth } from "../context/AuthContext";
@@ -45,6 +47,10 @@ const ChatPage = () => {
   const [typingUsers, setTypingUsers] = useState(new Set());
   const [isDragging, setIsDragging] = useState(false);
   const dragCounter = useRef(0);
+  
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedMessages, setSelectedMessages] = useState(new Set());
+  const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
 
   // Fetch chats
   const { data: chatsData, isLoading: chatsLoading } = useQuery(
@@ -116,6 +122,51 @@ const ChatPage = () => {
     }
   );
 
+  // Delete chat mutation
+  const deleteChatMutation = useMutation(
+    (chatId) => api.chat.deleteChat(chatId),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries("chats");
+        setSelectedChat(null);
+        toast.success("Chat deleted");
+      },
+      onError: (error) => {
+        toast.error(error.response?.data?.message || "Failed to delete chat");
+      },
+    }
+  );
+
+  // Delete message mutation
+  const deleteMessageMutation = useMutation(
+    ({ chatId, messageId, type }) => api.chat.deleteMessage(chatId, messageId, type),
+    {
+      onSuccess: (data, variables) => {
+        // Optimistically update the message in cache
+        queryClient.setQueryData(["messages", variables.chatId], (old) => {
+          if (!old || !old.data) return old;
+          return {
+            ...old,
+            data: {
+              ...old.data,
+              messages: variables.type === 'me'
+                ? old.data.messages.filter((m) => m._id !== variables.messageId)
+                : old.data.messages.map((m) =>
+                  m._id === variables.messageId
+                    ? { ...m, isDeleted: true, content: "This message was deleted", attachments: [] }
+                    : m
+                ),
+            },
+          };
+        });
+        toast.success(variables.type === 'me' ? "Message hidden for you" : "Message deleted for everyone");
+      },
+      onError: (error) => {
+        toast.error(error.response?.data?.message || "Failed to delete message");
+      },
+    }
+  );
+
   // Socket event handlers
   useEffect(() => {
     if (!socket) return;
@@ -154,14 +205,36 @@ const ChatPage = () => {
       }
     };
 
+    const handleMessageDeleted = ({ chatId, messageId }) => {
+      if (selectedChat?._id === chatId) {
+        queryClient.setQueryData(["messages", chatId], (old) => {
+          if (!old || !old.data) return old;
+          return {
+            ...old,
+            data: {
+              ...old.data,
+              messages: old.data.messages.map((m) =>
+                m._id === messageId
+                  ? { ...m, isDeleted: true, content: "This message was deleted", attachments: [] }
+                  : m
+              ),
+            },
+          };
+        });
+      }
+      queryClient.invalidateQueries("chats");
+    };
+
     socket.on("new_message", handleNewMessage);
     socket.on("user_typing", handleUserTyping);
     socket.on("user_stop_typing", handleUserStopTyping);
+    socket.on("message_deleted", handleMessageDeleted);
 
     return () => {
       socket.off("new_message", handleNewMessage);
       socket.off("user_typing", handleUserTyping);
       socket.off("user_stop_typing", handleUserStopTyping);
+      socket.off("message_deleted", handleMessageDeleted);
     };
   }, [socket, selectedChat, queryClient]);
 
@@ -169,6 +242,8 @@ const ChatPage = () => {
   useEffect(() => {
     if (selectedChat) {
       joinChat(selectedChat._id);
+      setIsSelectMode(false);
+      setSelectedMessages(new Set());
       return () => leaveChat(selectedChat._id);
     }
   }, [selectedChat, joinChat, leaveChat]);
@@ -308,6 +383,21 @@ const ChatPage = () => {
   const getOtherParticipant = (chat) => {
     return chat.participants.find((p) => p._id !== user._id);
   };
+
+  const handleBulkDelete = async (type) => {
+    const ids = Array.from(selectedMessages);
+    for (const msgId of ids) {
+       await deleteMessageMutation.mutateAsync({ chatId: selectedChat._id, messageId: msgId, type });
+    }
+    setIsSelectMode(false);
+    setSelectedMessages(new Set());
+    setShowBulkDeleteModal(false);
+  };
+
+  const canDeleteForEveryone = Array.from(selectedMessages).every(msgId => {
+    const msg = messages.find(m => m._id === msgId);
+    return msg && (msg.sender?._id || msg.senderId) === user._id;
+  });
 
   const formatTime = (date) => {
     return new Date(date).toLocaleTimeString([], {
@@ -513,45 +603,76 @@ const ChatPage = () => {
           {selectedChat ? (
             <>
               {/* Chat Header */}
-              <div className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center">
-                    <div className="relative">
-                      <img
-                        src={
-                          getOtherParticipant(selectedChat)?.profilePicture ||
-                          `https://ui-avatars.com/api/?name=${getOtherParticipant(selectedChat)?.name}&background=667eea&color=fff`
-                        }
-                        alt={getOtherParticipant(selectedChat)?.name}
-                        className="w-10 h-10 rounded-full object-cover"
-                      />
-                      {isUserOnline(getOtherParticipant(selectedChat)?._id) && (
-                        <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-slate-900" />
-                      )}
+              <div className="bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 p-4 min-h-[73px]">
+                {!isSelectMode ? (
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center">
+                      <div className="relative">
+                        <img
+                          src={
+                            getOtherParticipant(selectedChat)?.profilePicture ||
+                            `https://ui-avatars.com/api/?name=${getOtherParticipant(selectedChat)?.name}&background=667eea&color=fff`
+                          }
+                          alt={getOtherParticipant(selectedChat)?.name}
+                          className="w-10 h-10 rounded-full object-cover"
+                        />
+                        {isUserOnline(getOtherParticipant(selectedChat)?._id) && (
+                          <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-slate-900" />
+                        )}
+                      </div>
+                      <div className="ml-3">
+                        <h2 className="text-lg font-semibold text-gray-900 dark:text-slate-100">
+                          {getOtherParticipant(selectedChat)?.name}
+                        </h2>
+                        <p className="text-sm text-gray-500 dark:text-slate-400">
+                          {isUserOnline(getOtherParticipant(selectedChat)?._id)
+                            ? "Online"
+                            : "Offline"}
+                        </p>
+                      </div>
                     </div>
-                    <div className="ml-3">
-                      <h2 className="text-lg font-semibold text-gray-900 dark:text-slate-100">
-                        {getOtherParticipant(selectedChat)?.name}
-                      </h2>
-                      <p className="text-sm text-gray-500 dark:text-slate-400">
-                        {isUserOnline(getOtherParticipant(selectedChat)?._id)
-                          ? "Online"
-                          : "Offline"}
-                      </p>
+                    <div className="flex items-center space-x-2">
+                      <Button variant="ghost" size="sm" onClick={() => setIsSelectMode(true)} title="Select messages">
+                        <CheckSquare className="w-4 h-4 text-gray-600 dark:text-slate-300" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <Phone className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <Video className="w-4 h-4" />
+                      </Button>
+                      <Button variant="ghost" size="sm">
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => {
+                          if(window.confirm("Are you sure you want to hide this chat?")) {
+                            deleteChatMutation.mutate(selectedChat._id);
+                          }
+                        }}
+                        loading={deleteChatMutation.isLoading}
+                      >
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Button variant="ghost" size="sm">
-                      <Phone className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm">
-                      <Video className="w-4 h-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm">
-                      <MoreVertical className="w-4 h-4" />
-                    </Button>
+                ) : (
+                  <div className="flex items-center justify-between h-10">
+                    <div className="flex items-center gap-3">
+                      <Button variant="ghost" size="sm" onClick={() => { setIsSelectMode(false); setSelectedMessages(new Set()); }}>
+                        <X className="w-4 h-4" />
+                      </Button>
+                      <span className="font-semibold text-gray-800 dark:text-slate-200">{selectedMessages.size} Selected</span>
+                    </div>
+                    {selectedMessages.size > 0 && (
+                      <Button variant="ghost" size="sm" onClick={() => setShowBulkDeleteModal(true)}>
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Messages */}
@@ -581,44 +702,71 @@ const ChatPage = () => {
                             </div>
                           )}
 
-                          <div
-                            className={`flex mb-1 ${isOwn ? "justify-end" : "justify-start"}`}
-                          >
+                          <div className={`flex items-center gap-2 ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+                            {isSelectMode && !msg.isDeleted && (
+                              <input 
+                                type="checkbox" 
+                                className="w-5 h-5 text-primary-600 rounded cursor-pointer border-gray-300 ml-2 mr-2"
+                                checked={selectedMessages.has(msg._id)}
+                                onChange={(e) => {
+                                  const newSet = new Set(selectedMessages);
+                                  if (e.target.checked) newSet.add(msg._id);
+                                  else newSet.delete(msg._id);
+                                  setSelectedMessages(newSet);
+                                }}
+                              />
+                            )}
                             <div
-                              className={`max-w-xs lg:max-w-sm overflow-hidden rounded-2xl shadow-sm ${
-                                isOwn
-                                  ? "bg-primary-600 text-white"
-                                  : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-slate-100"
-                              }`}
+                              className={`flex mb-1 flex-1 ${isOwn ? "justify-end" : "justify-start"} ${isSelectMode && !msg.isDeleted ? "cursor-pointer" : ""}`}
+                              onClick={() => {
+                                if (isSelectMode && !msg.isDeleted) {
+                                  const newSet = new Set(selectedMessages);
+                                  if (newSet.has(msg._id)) newSet.delete(msg._id);
+                                  else newSet.add(msg._id);
+                                  setSelectedMessages(newSet);
+                                }
+                              }}
                             >
-                              {/* Attachments — rendered first, edge-to-edge like WhatsApp */}
-                              {hasAttachments && (
-                                <div
-                                  className={
-                                    msg.attachments.length === 1
-                                      ? ""
-                                      : "grid grid-cols-2 gap-0.5"
-                                  }
-                                >
-                                  {msg.attachments.map((att, idx) =>
-                                    renderAttachment(att, idx, isOwn)
-                                  )}
-                                </div>
-                              )}
-
-                              {/* Text content */}
-                              {hasText && (
-                                <p className="text-sm px-4 pt-2">{msg.content}</p>
-                              )}
-
-                              {/* Timestamp */}
-                              <p
-                                className={`text-xs px-4 pb-2 pt-1 ${
-                                  isOwn ? "text-primary-100" : "text-gray-500 dark:text-slate-400"
-                                } text-right`}
+                              <div
+                                className={`max-w-xs lg:max-w-sm overflow-hidden rounded-2xl shadow-sm transition-all ${
+                                  isSelectMode && selectedMessages.has(msg._id) ? "ring-2 ring-primary-400" : ""
+                                } ${
+                                  isOwn
+                                    ? "bg-primary-600 text-white"
+                                    : "bg-gray-200 dark:bg-slate-700 text-gray-900 dark:text-slate-100"
+                                }`}
                               >
-                                {formatTime(msg.createdAt)}
-                              </p>
+                                {/* Attachments — rendered first, edge-to-edge like WhatsApp */}
+                                {hasAttachments && (
+                                  <div
+                                    className={
+                                      msg.attachments.length === 1
+                                        ? ""
+                                        : "grid grid-cols-2 gap-0.5"
+                                    }
+                                  >
+                                    {msg.attachments.map((att, idx) =>
+                                      renderAttachment(att, idx, isOwn)
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Text content */}
+                                {hasText && (
+                                  <p className={`text-sm px-4 pt-2 ${msg.isDeleted ? 'italic opacity-80' : ''}`}>{msg.content}</p>
+                                )}
+
+                                {/* Timestamp */}
+                                <div className="flex items-center justify-end gap-2 px-4 pb-2 pt-1">
+                                  <p
+                                    className={`text-xs ${
+                                      isOwn ? "text-primary-100" : "text-gray-500 dark:text-slate-400"
+                                    } text-right`}
+                                  >
+                                    {formatTime(msg.createdAt)}
+                                  </p>
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -840,6 +988,40 @@ const ChatPage = () => {
             )}
           </div>
         </Modal>
+        {/* Bulk Delete Modal */}
+        <Modal
+          isOpen={showBulkDeleteModal}
+          onClose={() => setShowBulkDeleteModal(false)}
+          title="Delete Messages"
+          size="sm"
+        >
+          <div className="space-y-4">
+            <p className="text-gray-600 dark:text-slate-300">
+              Are you sure you want to delete {selectedMessages.size} selected message(s)?
+            </p>
+            <div className="flex flex-col gap-2 pt-2">
+              {canDeleteForEveryone && (
+                <Button 
+                  variant="outline" 
+                  onClick={() => handleBulkDelete('everyone')}
+                  loading={deleteMessageMutation.isLoading}
+                  className="w-full justify-center text-red-600 border-red-200 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-900/30"
+                >
+                  Delete for Everyone
+                </Button>
+              )}
+              <Button 
+                variant="outline" 
+                onClick={() => handleBulkDelete('me')}
+                loading={deleteMessageMutation.isLoading}
+                className="w-full justify-center"
+              >
+                Delete for Me
+              </Button>
+            </div>
+          </div>
+        </Modal>
+
       </div>
     </div>
   );

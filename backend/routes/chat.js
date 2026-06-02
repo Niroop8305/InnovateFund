@@ -5,6 +5,8 @@ import { io } from "../server.js";
 import {
   getMessagesFromFirestore,
   addMessageToFirestore,
+  deleteMessageFromFirestore,
+  hideMessageFromFirestore,
 } from "../utils/firebaseChat.js";
 import { syncMessageToMongo } from "../services/chatSyncWorker.js";
 import User from "../models/User.js";
@@ -22,6 +24,7 @@ router.get("/", async (req, res) => {
   try {
     const chats = await Chat.find({
       participants: req.user._id,
+      hiddenBy: { $ne: req.user._id },
     })
       .populate("participants", "name profilePicture lastActive")
       .populate("lastMessage")
@@ -54,6 +57,12 @@ router.post("/create", async (req, res) => {
       participants: { $all: [req.user._id, participantId] },
       isGroupChat: false,
     }).populate("participants", "name profilePicture lastActive");
+
+    // If chat exists but is hidden, unhide it for the current user
+    if (chat && chat.hiddenBy && chat.hiddenBy.includes(req.user._id)) {
+      chat.hiddenBy = chat.hiddenBy.filter(id => id.toString() !== req.user._id.toString());
+      await chat.save();
+    }
 
     if (!chat) {
       // Create new chat
@@ -115,7 +124,9 @@ router.get("/:chatId/messages", async (req, res) => {
         readBy: m.readBy || [],
         edited: m.edited,
         editedAt: m.editedAt,
-      }));
+        isDeleted: m.isDeleted,
+        hiddenBy: m.hiddenBy || [],
+      })).filter(m => !m.hiddenBy.includes(req.user._id.toString()));
 
       return res.json({
         messages,
@@ -152,7 +163,12 @@ router.get("/:chatId/messages", async (req, res) => {
       readBy: m.readBy || [],
       edited: m.edited,
       editedAt: m.editedAt,
-    }));
+      isDeleted: m.isDeleted,
+      hiddenBy: m.hiddenBy || [],
+    })).filter(m => {
+      // safely handle ObjectIds in hiddenBy
+      return !m.hiddenBy.some(id => id.toString() === req.user._id.toString());
+    });
 
     res.json({
       messages,
@@ -241,6 +257,12 @@ router.post(
           editedAt: null,
         };
 
+        // Unhide chat for all participants on new message
+        await Chat.findByIdAndUpdate(chatId, {
+          lastActivity: new Date(),
+          $set: { hiddenBy: [] }
+        });
+
         // Fire-and-forget sync to Mongo for archival & lastMessage reference
         setImmediate(() => {
           syncMessageToMongo(fbMessage, chatId);
@@ -269,6 +291,7 @@ router.post(
         await Chat.findByIdAndUpdate(chatId, {
           lastMessage: mongoMessage._id,
           lastActivity: new Date(),
+          $set: { hiddenBy: [] }
         });
 
         apiMessage = {
@@ -342,6 +365,95 @@ router.post("/:chatId/read", async (req, res) => {
     res.json({ message: "Messages marked as read" });
   } catch (error) {
     console.error("Mark read error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Hide/Delete an entire chat for the current user
+router.delete("/:chatId", async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const chat = await Chat.findById(chatId);
+    
+    if (!chat) {
+      return res.status(404).json({ message: "Chat not found" });
+    }
+    if (!chat.participants.includes(req.user._id)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    if (!chat.hiddenBy.includes(req.user._id)) {
+      chat.hiddenBy.push(req.user._id);
+      await chat.save();
+    }
+
+    res.json({ message: "Chat deleted successfully" });
+  } catch (error) {
+    console.error("Delete chat error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Soft delete or Hide a specific message
+router.delete("/:chatId/messages/:messageId", async (req, res) => {
+  try {
+    const { chatId, messageId } = req.params;
+    const { type = 'me' } = req.query; // 'me' or 'everyone'
+    const chat = await Chat.findById(chatId);
+    
+    if (!chat || !chat.participants.includes(req.user._id)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    let deleted = false;
+    
+    // 1. Try Firebase
+    try {
+      if (type === 'me') {
+        await hideMessageFromFirestore(chatId, messageId, req.user._id.toString());
+      } else {
+        await deleteMessageFromFirestore(chatId, messageId, req.user._id.toString());
+      }
+      deleted = true;
+    } catch (fbErr) {
+      if (fbErr.message === "Message not found" || fbErr.message === "Unauthorized to delete this message") {
+        return res.status(400).json({ message: fbErr.message });
+      }
+      console.error("[ChatRoute] Firebase message delete error:", fbErr.message);
+    }
+
+    // 2. Fallback to Mongo if needed
+    if (!deleted) {
+      const message = await Message.findOne({ _id: messageId, chat: chatId });
+      if (!message) return res.status(404).json({ message: "Message not found" });
+
+      if (type === 'everyone') {
+        if (message.sender.toString() !== req.user._id.toString()) {
+          return res.status(403).json({ message: "Unauthorized to delete this message" });
+        }
+        message.isDeleted = true;
+        message.content = "This message was deleted";
+        message.attachments = [];
+      } else {
+        message.hiddenBy.push(req.user._id);
+      }
+      
+      await message.save();
+      deleted = true;
+    }
+
+    if (type === 'everyone') {
+      // Notify participants to show "This message was deleted"
+      const otherParticipants = chat.participants.filter(p => p.toString() !== req.user._id.toString());
+      otherParticipants.forEach(participantId => {
+        io.to(`user_${participantId}`).emit("message_deleted", { chatId, messageId });
+      });
+      io.to(`chat_${chatId}`).emit("message_deleted", { chatId, messageId });
+    }
+
+    res.json({ message: type === 'me' ? "Message hidden" : "Message deleted", messageId, type });
+  } catch (error) {
+    console.error("Delete message error:", error);
     res.status(500).json({ message: "Server error" });
   }
 });

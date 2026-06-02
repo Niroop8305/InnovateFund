@@ -44,6 +44,8 @@ export async function addMessageToFirestore(chatId, data) {
     readBy: [],
     edited: false,
     editedAt: null,
+    isDeleted: false,
+    hiddenBy: [],
   };
 
   await messageRef.set(payload);
@@ -61,6 +63,8 @@ export async function addMessageToFirestore(chatId, data) {
     readBy: [initialRead],
     edited: false,
     editedAt: null,
+    isDeleted: false,
+    hiddenBy: [],
   };
 }
 
@@ -107,8 +111,63 @@ export async function getMessagesFromFirestore(chatId, limit = 50) {
       readBy: data.readBy || [],
       edited: !!data.edited,
       editedAt: data.editedAt ? (typeof data.editedAt.toDate === 'function' ? data.editedAt.toDate().toISOString() : data.editedAt) : null,
+      isDeleted: !!data.isDeleted,
+      hiddenBy: data.hiddenBy || [],
     });
   });
 
   return messages.reverse();
+}
+
+/**
+ * Soft delete a message in Firestore
+ */
+export async function deleteMessageFromFirestore(chatId, messageId, userId) {
+  const currentDb = getDb();
+  if (!currentDb) throw new Error("FIREBASE_NOT_INITIALIZED");
+
+  const messageRef = currentDb
+    .collection(CHATS_COLLECTION)
+    .doc(chatId)
+    .collection('messages')
+    .doc(messageId);
+
+  const doc = await messageRef.get();
+  if (!doc.exists) {
+    throw new Error("Message not found");
+  }
+
+  const data = doc.data();
+  if (data.senderId !== userId) {
+    throw new Error("Unauthorized to delete this message");
+  }
+
+  await messageRef.update({
+    content: "This message was deleted",
+    attachments: [],
+    isDeleted: true
+  });
+
+  return true;
+}
+
+/**
+ * Hide a message in Firestore for a specific user
+ */
+export async function hideMessageFromFirestore(chatId, messageId, userId) {
+  const currentDb = getDb();
+  if (!currentDb) throw new Error("FIREBASE_NOT_INITIALIZED");
+  const FieldValue = firebaseAdmin.firestore.FieldValue;
+
+  const messageRef = currentDb
+    .collection(CHATS_COLLECTION)
+    .doc(chatId)
+    .collection('messages')
+    .doc(messageId);
+
+  await messageRef.update({
+    hiddenBy: FieldValue.arrayUnion(userId)
+  });
+
+  return true;
 }

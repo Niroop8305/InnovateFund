@@ -170,6 +170,8 @@ export const api = {
       return axiosInstance.post(`/chat/${chatId}/messages`, data);
     },
     markAsRead: (chatId) => axiosInstance.post(`/chat/${chatId}/read`),
+    deleteChat: (chatId) => axiosInstance.delete(`/chat/${chatId}`),
+    deleteMessage: (chatId, messageId, type = 'me') => axiosInstance.delete(`/chat/${chatId}/messages/${messageId}?type=${type}`),
   },
 
   // Notification endpoints
