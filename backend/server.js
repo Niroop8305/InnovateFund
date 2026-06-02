@@ -31,8 +31,6 @@ const requiredEnvVars = [
   "JWT_SECRET",
   "FIREBASE_SERVICE_ACCOUNT",
   "FIREBASE_STORAGE_BUCKET",
-  "OPENROUTER_API_KEY",
-  "OPENROUTER_API_URL",
 ];
 
 const missingEnvVars = requiredEnvVars.filter(
