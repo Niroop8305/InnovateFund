@@ -6,7 +6,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 console.log("API Base URL:", API_BASE_URL, "Mode:", import.meta.env.MODE);
 
 // Create axios instance
-const axiosInstance = axios.create({
+export const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   withCredentials: true,

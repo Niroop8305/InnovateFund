@@ -49,3 +49,12 @@ firebase-debug.log
 # Production
 *.tgz
 *.zip
+
+# ML service virtual environment (recreatable from requirements.txt)
+ML_Model/**/.venv/
+
+# Offline research archive (local only; provenance stays out of the repo)
+archive_research/
+
+# Raw ICPSR dataset (local only)
+Data/

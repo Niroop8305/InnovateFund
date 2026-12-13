@@ -1,0 +1,40 @@
+{
+  "protocol_name": "InnovateFund Kickstarter Success Prediction \u2014 GBDT+MLP extension",
+  "protocol_version": "1.1",
+  "recorded_utc": "2026-11-28T09:47:51.307088+00:00",
+  "inherited_from": "InnovateFund_2_0_Dataset_Audit.ipynb Steps 18A-45 (v1.0 freeze)",
+  "final_test_status_before_this_evaluation": "NOT ACCESSED FOR THESE MODELS",
+  "candidate_configurations": [
+    {
+      "model": "GBDT (LightGBM)",
+      "method": "Sigmoid",
+      "frozen_threshold": 0.34
+    },
+    {
+      "model": "Shallow MLP",
+      "method": "Sigmoid",
+      "frozen_threshold": 0.36
+    }
+  ],
+  "primary_ranking_metrics": [
+    "ROC_AUC",
+    "Average_Precision"
+  ],
+  "probability_quality_metrics": [
+    "Brier_Score",
+    "Log_Loss",
+    "Fixed_Bin_ECE_10"
+  ],
+  "thresholded_classification_metrics": [
+    "F1",
+    "Precision",
+    "Recall",
+    "Balanced_Accuracy",
+    "Accuracy"
+  ],
+  "decision_rules": [
+    "Use the recorded thresholds without tuning on final-test labels.",
+    "Evaluate each configuration exactly once on 2022-2023.",
+    "Report all configurations; no selective reporting."
+  ]
+}

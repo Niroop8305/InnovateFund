@@ -19,6 +19,7 @@ import notificationRoutes from "./routes/notifications.js";
 import aiRoutes from "./routes/ai.js";
 import adminRoutes from "./routes/admin.js";
 import ticketRoutes from "./routes/tickets.js";
+import predictionRoutes from "./routes/predictions.js";
 
 import { authMiddleware } from "./middleware/auth.js";
 import { setupSocketHandlers } from "./controllers/socketController.js";
@@ -126,6 +127,7 @@ app.use("/api/notifications", authMiddleware, notificationRoutes);
 app.use("/api/ai", authMiddleware, aiRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/predictions", authMiddleware, predictionRoutes);
 
 // Health check
 app.get("/health", (req, res) => {

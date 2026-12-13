@@ -25,6 +25,7 @@ const SupportPage = React.lazy(() => import("./pages/SupportPage"));
 
 const SettingsPage = React.lazy(() => import("./pages/SettingsPage"));
 const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
+const PredictionPage = React.lazy(() => import("./pages/PredictionPage"));
 
 // Protected Route component
 const ProtectedRoute = ({ children }) => {
@@ -218,6 +219,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <SettingsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/predictions"
+              element={
+                <ProtectedRoute>
+                  <PredictionPage />
                 </ProtectedRoute>
               }
             />

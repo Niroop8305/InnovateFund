@@ -1,0 +1,18 @@
+{
+  "extension": "GBDT (LightGBM) + Shallow MLP",
+  "created_utc": "2026-11-28T09:50:30.723466+00:00",
+  "protocol": "identical to frozen v1 (train <=2018; sigmoid calibration 2019; threshold selection 2020 maximizing F1; validation 2021; single test evaluation 2022-2023)",
+  "thresholds_v2": {
+    "Logistic Regression": 0.35,
+    "Random Forest": 0.34,
+    "GBDT (LightGBM)": 0.34,
+    "Shallow MLP": 0.36
+  },
+  "reproduction_check": "LR/RF raw test probabilities reproduced from TSV at max |diff| ~1e-16 (step1_reconstruct_verify.py)",
+  "environment": {
+    "python": "3.13.18",
+    "lightgbm": "4.7.0",
+    "sklearn": "1.6.1",
+    "joblib": "1.6.0"
+  }
+}

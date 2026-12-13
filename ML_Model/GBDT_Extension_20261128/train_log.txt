@@ -1,0 +1,61 @@
+N:\Repositories\InnovateFund\ML_Model\InnovateFund_Inference_API_20261023_v1\.venv\Lib\site-packages\sklearn\linear_model\_logistic.py:451: OptimizeWarning: Unknown solver options: iprint
+  opt_res = optimize.minimize(
+N:\Repositories\InnovateFund\ML_Model\InnovateFund_Inference_API_20261023_v1\.venv\Lib\site-packages\sklearn\linear_model\_logistic.py:451: OptimizeWarning: Unknown solver options: iprint
+  opt_res = optimize.minimize(
+==========================================================================================
+STEP 2 — GBDT + MLP UNDER THE FROZEN PROTOCOL
+==========================================================================================
+train (379977, 188) | validation (100950, 188) | test (58514, 188) (test NOT used for fitting)
+
+[1] Training LightGBM on <=2018 ...
+    LightGBM trained in 16.3s
+
+[2] Training shallow MLP on <=2018 ...
+    MLP trained in 54.6s (iterations: 26, best validation score: 0.6915890310016317)
+
+[3] Fitting sigmoid calibrators on 2019 only ...
+    GBDT (LightGBM): calibrator fitted on 36,541 campaigns (2019)
+    Shallow MLP: calibrator fitted on 36,541 campaigns (2019)
+
+[4] Selecting thresholds on 2020 (F1 -> Balanced_Accuracy -> |t-0.5|) ...
+    GBDT (LightGBM): threshold 0.34 (2020 F1=0.7833, Balanced_Acc=0.6776)
+    Shallow MLP: threshold 0.36 (2020 F1=0.7788, Balanced_Acc=0.6653)
+
+[5] Forward validation on 2021 ...
+          Model  Method  Threshold  ROC_AUC  Average_Precision  Brier_Score  Log_Loss  Fixed_Bin_ECE_10      F1  Precision  Recall  Balanced_Accuracy  Accuracy   TN   FP   FN    TP
+GBDT (LightGBM) Sigmoid       0.34  0.79330            0.84897      0.17896   0.53296           0.06231 0.81081    0.72830 0.91441            0.68070   0.73608 5354 6624 1662 17756
+    Shallow MLP Sigmoid       0.36  0.78417            0.83881      0.17865   0.53363           0.01185 0.80626    0.70915 0.93418            0.65652   0.72232 4538 7440 1278 18140
+
+[6] Protocol frozen. Final test set is now accessed ONCE.
+    metric-check Logistic Regression: ours vs archive AUC 0.78690 Brier 0.17804 ECE 0.04778
+    metric-check Random Forest: ours vs archive AUC 0.78881 Brier 0.17783 ECE 0.04454
+
+=== FINAL TEST RESULTS (2022-2023, evaluated ONCE) ===
+          Model  Method  Threshold  ROC_AUC  Average_Precision  Brier_Score  Log_Loss  Fixed_Bin_ECE_10      F1  Precision  Recall  Balanced_Accuracy  Accuracy   TN    FP   FN    TP
+GBDT (LightGBM) Sigmoid       0.34  0.80546            0.86641      0.17096   0.51310           0.04751 0.81938    0.73593 0.92418            0.67895   0.74304 9373 12238 2798 34105
+    Shallow MLP Sigmoid       0.36  0.79769            0.85636      0.17342   0.52126           0.03807 0.81475    0.70948 0.95670            0.64387   0.72562 7154 14457 1598 35305
+
+=== YEARLY ===
+          Model  Year  Campaigns  ROC_AUC  Average_Precision  Brier_Score  Log_Loss  Fixed_Bin_ECE_10      F1  Precision  Recall  Balanced_Accuracy  Accuracy   TN   FP   FN    TP
+GBDT (LightGBM)  2022      29416  0.80144            0.85911      0.17367   0.51966           0.04680 0.81407    0.72886 0.92185            0.67766   0.73769 4808 6284 1432 16892
+GBDT (LightGBM)  2023      29098  0.80935            0.87330      0.16821   0.50646           0.04823 0.82465    0.74300 0.92648            0.68023   0.74844 4565 5954 1366 17213
+    Shallow MLP  2022      29416  0.79340            0.84810      0.17567   0.52657           0.03205 0.80923    0.70445 0.95061            0.64588   0.72080 3784 7308  905 17419
+    Shallow MLP  2023      29098  0.80240            0.86465      0.17114   0.51589           0.04679 0.82020    0.71444 0.96270            0.64154   0.73050 3370 7149  693 17886
+
+[7] Stratified bootstrap CIs (300 reps, seed 20261023) ...
+          Model  Frozen_Threshold            Metric  Estimate  CI95_Lower  CI95_Upper
+GBDT (LightGBM)              0.34                F1   0.81938     0.81759     0.82143
+GBDT (LightGBM)              0.34         Precision   0.73593     0.73357     0.73835
+GBDT (LightGBM)              0.34            Recall   0.92418     0.92153     0.92677
+GBDT (LightGBM)              0.34 Balanced_Accuracy   0.67895     0.67533     0.68274
+GBDT (LightGBM)              0.34          Accuracy   0.74304     0.74010     0.74619
+    Shallow MLP              0.36                F1   0.81475     0.81296     0.81640
+    Shallow MLP              0.36         Precision   0.70948     0.70729     0.71123
+    Shallow MLP              0.36            Recall   0.95670     0.95492     0.95883
+    Shallow MLP              0.36 Balanced_Accuracy   0.64387     0.64013     0.64686
+    Shallow MLP              0.36          Accuracy   0.72562     0.72267     0.72816
+Traceback (most recent call last):
+  File "N:\Repositories\InnovateFund\ML_Model\GBDT_Extension_20261128\step2_train_gbdt_mlp.py", line 264, in <module>
+    REPO / "ML_Model" / "InnovateFund_Inference_API_20261023_v1" / "innovatefund_inference.joblib"
+    ^^^^
+NameError: name 'REPO' is not defined

@@ -25,15 +25,18 @@ import {
   FileSignature,
   CheckCircle,
   EyeOff,
+  BarChart3,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "react-query";
 import { api } from "../services/api";
+import { predictionService } from "../services/predictionService";
 // Removed Bot and X icons import; floating button already includes its own icon
 import Button from "../components/ui/Button";
 import AIFloatingButton from "../components/ui/AIFloatingButton";
 import Input from "../components/ui/Input";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
+import SuccessPredictionCard from "../components/prediction/SuccessPredictionCard";
 import Modal from "../components/ui/Modal";
 import toast from "react-hot-toast";
 
@@ -48,6 +51,8 @@ const IdeaDetailPage = () => {
   const [showNDAModal, setShowNDAModal] = useState(false);
   const [hasSignedNDA, setHasSignedNDA] = useState(false);
   const [isInvesting, setIsInvesting] = useState(false);
+  const [predictionResult, setPredictionResult] = useState(null);
+  const [isPredicting, setIsPredicting] = useState(false);
 
   const navigate = useNavigate();
 
@@ -534,6 +539,37 @@ const IdeaDetailPage = () => {
                       <Edit className="w-4 h-4 mr-2" />
                       Edit Idea
                     </Button>
+                  )}
+                </div>
+
+                {/* AI Campaign Success Prediction */}
+                <div className="mt-6">
+                  {!predictionResult ? (
+                    <Button
+                      variant="outline"
+                      onClick={async () => {
+                        setIsPredicting(true);
+                        try {
+                          const response = await predictionService.evaluate({
+                            ideaId: idea._id,
+                          });
+                          setPredictionResult(response.data);
+                        } catch (error) {
+                          toast.error(
+                            error.response?.data?.message ||
+                              "Prediction service unavailable"
+                          );
+                        } finally {
+                          setIsPredicting(false);
+                        }
+                      }}
+                      loading={isPredicting}
+                    >
+                      <BarChart3 className="w-4 h-4 mr-2" />
+                      Evaluate Success Probability
+                    </Button>
+                  ) : (
+                    <SuccessPredictionCard result={predictionResult} />
                   )}
                 </div>
 

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Lock,
   EyeOff,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useMutation } from "react-query";

@@ -1,0 +1,32 @@
+{
+  "bundle_name": "InnovateFund Frozen Inference Bundle",
+  "bundle_version": "1.0.0",
+  "created_utc": "2026-10-23T06:07:41.958093+00:00",
+  "python_version": "3.13.16",
+  "scikit_learn_version": "1.6.1",
+  "joblib_version": "1.6.0",
+  "model_names": [
+    "Logistic Regression",
+    "Random Forest"
+  ],
+  "calibration": "Sigmoid calibration applied to raw model log-odds",
+  "thresholds": {
+    "Logistic Regression": 0.35,
+    "Random Forest": 0.34
+  },
+  "input_columns": [
+    "PROJECT_CURRENCY",
+    "GOAL_USD_LOG1P",
+    "LAUNCH_YEAR",
+    "LAUNCH_MONTH",
+    "PLANNED_DURATION_DAYS",
+    "SUBCATEGORY"
+  ],
+  "training_period": "Through 2018",
+  "calibration_period": "2019",
+  "threshold_selection_period": "2020",
+  "forward_validation_period": "2021",
+  "final_test_period": "2022-2023",
+  "contains_raw_dataset": false,
+  "contains_fitted_models": true
+}

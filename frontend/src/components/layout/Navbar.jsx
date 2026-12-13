@@ -17,6 +17,7 @@ import {
   TrendingUp,
   ShieldAlert,
   LifeBuoy,
+  BarChart3,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
@@ -45,6 +46,7 @@ const Navbar = () => {
         { name: "Investors", href: "/investors", icon: TrendingUp },
         { name: "Chat", href: "/chat", icon: MessageSquare },
         { name: "AI Assistant", href: "/ai-assistant", icon: Bot },
+        { name: "Predictions", href: "/predictions", icon: BarChart3 },
         { name: "Support", href: "/support", icon: LifeBuoy },
       ];
 
